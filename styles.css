@@ -1074,6 +1074,36 @@ dialog {
   display: block;
 }
 
+.shortcut-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-block: 0.25rem 0.35rem;
+  padding: 0.4rem 0.55rem;
+  background: var(--bg-subtle);
+  border-radius: 6px;
+  font-size: 0.78rem;
+  word-break: break-word;
+}
+
+.shortcut-kv code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+}
+
+.shortcut-details {
+  margin-block-start: 0.65rem;
+  padding-block-start: 0.55rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.shortcut-details summary {
+  cursor: pointer;
+  user-select: none;
+}
+
 /* Toast */
 .toast {
   position: fixed;

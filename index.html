@@ -497,17 +497,38 @@
 
     <div class="form-stack">
       <div class="code-step">
-        <strong>1. iPhone Apple Pay Automation</strong>
+        <strong>1. iPhone Apple Pay Automation (POST &ndash; auch gesperrt!)</strong>
         <p class="dialog-subtitle" style="margin-block: 0.3rem 0.5rem;">
-          Bucht jede Apple-Pay-Zahlung automatisch von deinem Ausgabenkonto-Budget ab:
+          Läuft komplett im Hintergrund über <strong>„Inhalte von URL abrufen“</strong> &ndash; dein iPhone muss nicht entsperrt sein:
         </p>
         <ol style="margin: 0; padding-inline-start: 1.2rem; font-size: 0.83rem; line-height: 1.55;">
-          <li>iPhone App <strong>Kurzbefehle</strong> &rarr; <strong>Automation</strong> &rarr; <strong>+</strong>.</li>
-          <li><strong>Transaktion</strong> (Wallet / Apple Pay) &rarr; <strong>Sofort ausführen</strong>.</li>
-          <li>Aktion <strong>„URLs öffnen“</strong> mit dieser URL (Variablen <em>Betrag</em> und <em>Händler</em>):</li>
+          <li>iPhone App <strong>Kurzbefehle</strong> &rarr; <strong>Automation</strong> &rarr; <strong>+</strong> &rarr; <strong>Transaktion</strong> &rarr; <strong>Sofort ausführen</strong>.</li>
+          <li>Aktion <strong>„Inhalte von URL abrufen“</strong> hinzufügen und diese <strong>URL</strong> eintragen:</li>
         </ol>
-        <code id="shortcutUrlTemplate" class="code-box"></code>
-        <button type="button" id="copyShortcutUrlBtn" class="btn" style="margin-block-start: 0.35rem;">Basis-Link kopieren</button>
+        <code id="shortcutPostUrlTemplate" class="code-box"></code>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin-block: 0.35rem 0.55rem;">
+          <button type="button" id="copyShortcutPostUrlBtn" class="btn btn-primary">POST-URL kopieren</button>
+          <button type="button" id="copyShortcutAuthHeaderBtn" class="btn">Auth-Header kopieren</button>
+        </div>
+        <ol start="3" style="margin: 0; padding-inline-start: 1.2rem; font-size: 0.83rem; line-height: 1.55;">
+          <li>Auf <strong>&gt;</strong> tippen &rarr; <strong>Methode:</strong> <code>POST</code></li>
+          <li><strong>Header</strong> hinzufügen:
+            <div class="shortcut-kv">
+              <span><code>Authorization</code> &rarr; <code>Bearer &lt;dein GitHub-Token&gt;</code></span>
+              <span><code>Accept</code> &rarr; <code>application/vnd.github+json</code></span>
+            </div>
+          </li>
+          <li><strong>Anfragetext:</strong> <code>JSON</code> &rarr; <strong>Neues Feld (Text)</strong>:
+            <div class="shortcut-kv">
+              <span>Schlüssel: <code>body</code> &rarr; Text: <code>[Betrag] | [Händler]</code></span>
+            </div>
+          </li>
+        </ol>
+        <details class="shortcut-details">
+          <summary>Alternative: Direkt-Link (nur bei entsperrtem iPhone)</summary>
+          <code id="shortcutUrlTemplate" class="code-box"></code>
+          <button type="button" id="copyShortcutUrlBtn" class="btn" style="margin-block-start: 0.25rem;">Basis-Link kopieren</button>
+        </details>
       </div>
 
       <div class="code-step">

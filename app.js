@@ -66,6 +66,133 @@ function parseFlexibleAmount(raw) {
   return Number.isFinite(num) ? Math.round(num * 100) / 100 : NaN;
 }
 
+/**
+ * Strictly parses a string representing ONLY a currency amount (e.g. "12,50 €", "1.234,56 EUR",
+ * "-4,99", "14.50"), rejecting merchant strings that happen to contain digits (e.g. "REWE 123").
+ */
+function parseStrictAmountToken(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw !== 0 ? Math.round(Math.abs(raw) * 100) / 100 : NaN;
+  }
+  if (!raw) return NaN;
+  let s = String(raw)
+    .replace(/\u00A0/g, ' ')
+    .replace(/\b(?:EUR|USD|CHF|GBP)\b/gi, '')
+    .replace(/[€$£]/g, '')
+    .trim();
+  s = s.replace(/^[+\-\u2212]\s*/, '').trim();
+  if (!s) return NaN;
+
+  let normalized = null;
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(s)) {
+    // German thousands grouping (e.g. "1.250,00" or "1.250")
+    normalized = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(s)) {
+    // English thousands grouping (e.g. "1,250.00" or "1,250")
+    normalized = s.replace(/,/g, '');
+  } else if (/^\d+(?:[.,]\d{1,4})?$/.test(s)) {
+    // Plain number with optional decimal separator (e.g. "12", "12,50", "12.50")
+    normalized = s.replace(',', '.');
+  } else {
+    return NaN;
+  }
+
+  const num = Number.parseFloat(normalized);
+  return Number.isFinite(num) && num > 0 ? Math.round(num * 100) / 100 : NaN;
+}
+
+/**
+ * Parses a background POST Shortcut payload (Gist comment body) into an expense entry.
+ * Supports:
+ *  - Pipe format (recommended): "12,50 € | REWE" or "12,50 | REWE | Apple Pay"
+ *  - Reversed pipe format: "REWE | 12,50 €"
+ *  - JSON string: {"amount": "12,50 €", "merchant": "REWE", "source": "Apple Pay"}
+ *  - Query string: "add=12,50&merchant=REWE"
+ *  - Semicolon / newline format: "12,50 €; REWE" or "12,50 €\nREWE"
+ *  - Space-separated leading amount + merchant: "12,50 € REWE Markt"
+ *  - Amount only: "12,50 €"
+ */
+function parseShortcutExpensePayload(rawBody) {
+  const text = String(rawBody || '').trim();
+  if (!text) return null;
+
+  // 1. JSON payload inside body
+  if (text.startsWith('{') && text.endsWith('}')) {
+    try {
+      const obj = JSON.parse(text);
+      if (obj && typeof obj === 'object') {
+        const rawAmt = obj.amount ?? obj.betrag ?? obj.add ?? obj.value ?? obj.sum;
+        const amount = parseStrictAmountToken(rawAmt);
+        if (Number.isFinite(amount) && amount > 0) {
+          const note = String(obj.merchant ?? obj.haendler ?? obj.note ?? obj.name ?? obj.title ?? '').trim() || 'Apple Pay';
+          const source = String(obj.source ?? obj.quelle ?? 'Apple Pay').trim() || 'Apple Pay';
+          const rawDate = obj.date ?? obj.timestamp ?? obj.createdAt ?? null;
+          return { amount, note, source, rawDate };
+        }
+      }
+    } catch {
+      // Fall through to text parsers
+    }
+  }
+
+  // 2. Query-string format (e.g. "add=12,50&merchant=REWE")
+  if (/(?:^|[?&])(add|amount|betrag)=/i.test(text)) {
+    const qs = new URLSearchParams(text.replace(/^\?/, ''));
+    const rawAmt = qs.get('add') || qs.get('amount') || qs.get('betrag');
+    const amount = parseStrictAmountToken(rawAmt);
+    if (Number.isFinite(amount) && amount > 0) {
+      const note = (qs.get('merchant') || qs.get('haendler') || qs.get('note') || qs.get('name') || '').trim() || 'Apple Pay';
+      const source = (qs.get('source') || qs.get('quelle') || 'Apple Pay').trim() || 'Apple Pay';
+      return { amount, note, source, rawDate: qs.get('date') || null };
+    }
+  }
+
+  // 3. Delimited text: pipe "|", semicolon ";", or newline
+  let parts = null;
+  if (text.includes('|')) {
+    parts = text.split('|').map((p) => p.trim());
+  } else if (text.includes(';')) {
+    parts = text.split(';').map((p) => p.trim());
+  } else if (text.includes('\n')) {
+    parts = text.split(/\r?\n/).map((p) => p.trim()).filter(Boolean);
+  }
+
+  if (parts && parts.length >= 1) {
+    const firstAmt = parseStrictAmountToken(parts[0]);
+    if (Number.isFinite(firstAmt) && firstAmt > 0) {
+      const note = (parts[1] || '').trim() || 'Apple Pay';
+      const source = (parts[2] || '').trim() || 'Apple Pay';
+      return { amount: firstAmt, note, source, rawDate: null };
+    }
+    if (parts.length >= 2) {
+      const secondAmt = parseStrictAmountToken(parts[1]);
+      if (Number.isFinite(secondAmt) && secondAmt > 0) {
+        const note = (parts[0] || '').trim() || 'Apple Pay';
+        const source = (parts[2] || '').trim() || 'Apple Pay';
+        return { amount: secondAmt, note, source, rawDate: null };
+      }
+    }
+  }
+
+  // 4. Amount only (e.g. "12,50 €")
+  const soloAmt = parseStrictAmountToken(text);
+  if (Number.isFinite(soloAmt) && soloAmt > 0) {
+    return { amount: soloAmt, note: 'Apple Pay', source: 'Apple Pay', rawDate: null };
+  }
+
+  // 5. Space-separated leading amount + merchant (e.g. "12,50 € REWE Markt")
+  const leadingMatch = text.match(/^([+\-\u2212]?\s*(?:€|EUR)?\s*\d+(?:[.,]\d{1,3})*(?:[.,]\d{1,2})?\s*(?:€|EUR)?)\s+(.+)$/i);
+  if (leadingMatch) {
+    const amount = parseStrictAmountToken(leadingMatch[1]);
+    if (Number.isFinite(amount) && amount > 0) {
+      const note = leadingMatch[2].trim() || 'Apple Pay';
+      return { amount, note, source: 'Apple Pay', rawDate: null };
+    }
+  }
+
+  return null;
+}
+
 function getCycleStartDay() {
   const d = Number(state?.settings?.salaryDay);
   return d >= 1 && d <= 28 ? d : 20;
@@ -80,15 +207,21 @@ function getCycleBounds(monthKey) {
   return { start, end, nextStart, startDay };
 }
 
-function getTodayMonthKey() {
-  const now = new Date();
-  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+function getCycleKeyForTimestamp(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return getTodayMonthKey();
+  }
+  const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0);
   // Check if this month's salary (20th, or previous business day if 20th is Sa/So/Feiertag) has arrived
-  const thisMonthSalary = getEffectiveSalaryDate(now.getFullYear(), now.getMonth() + 1);
-  const ref = todayMidnight < thisMonthSalary.effective
-    ? new Date(now.getFullYear(), now.getMonth() - 1, 1)
-    : new Date(now.getFullYear(), now.getMonth(), 1);
+  const thisMonthSalary = getEffectiveSalaryDate(date.getFullYear(), date.getMonth() + 1);
+  const ref = midnight < thisMonthSalary.effective
+    ? new Date(date.getFullYear(), date.getMonth() - 1, 1)
+    : new Date(date.getFullYear(), date.getMonth(), 1);
   return `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getTodayMonthKey() {
+  return getCycleKeyForTimestamp(new Date());
 }
 
 function formatMonthLabel(monthKey) {
@@ -837,7 +970,19 @@ function renderApp() {
     }
   }
 
-  // Update Shortcut URL preview
+  updateShortcutGuideUrls();
+}
+
+function getShortcutPostEndpointUrl(gistIdOverride) {
+  const gId = (gistIdOverride || syncConfig.gistId || DEFAULT_GIST_ID).trim();
+  return `https://api.github.com/gists/${encodeURIComponent(gId)}/comments`;
+}
+
+function updateShortcutGuideUrls(gistIdOverride) {
+  const postUrlEl = document.getElementById('shortcutPostUrlTemplate');
+  if (postUrlEl) {
+    postUrlEl.textContent = getShortcutPostEndpointUrl(gistIdOverride);
+  }
   const baseUrl = window.location.origin + window.location.pathname;
   const tplEl = document.getElementById('shortcutUrlTemplate');
   if (tplEl) {
@@ -1016,6 +1161,160 @@ function updateSyncIndicator(status, text) {
   });
 }
 
+function hasExpenseIdInState(stateObj, expId) {
+  if (!stateObj || !expId) return false;
+  if (Array.isArray(stateObj.deletedIds) && stateObj.deletedIds.includes(expId)) {
+    return true;
+  }
+  const months = stateObj.months || {};
+  for (const monthRec of Object.values(months)) {
+    if (monthRec && Array.isArray(monthRec.expenses)) {
+      if (monthRec.expenses.some((e) => e && e.id === expId)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function fetchGistInboxComments() {
+  if (!syncConfig.gistId || !syncConfig.gistToken) return [];
+  try {
+    const url = `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}/comments?per_page=100&t=${Date.now()}`;
+    const res = await fetch(url, {
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${syncConfig.gistToken}`
+      }
+    });
+    if (!res.ok) return [];
+    const list = await res.json();
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function applyInboxCommentsToState(comments) {
+  const newlyAdded = [];
+  const commentIdsToDelete = [];
+  if (!Array.isArray(comments) || comments.length === 0) {
+    return { newlyAdded, commentIdsToDelete };
+  }
+
+  for (const comment of comments) {
+    if (!comment || !comment.id) continue;
+    const parsed = parseShortcutExpensePayload(comment.body);
+    if (!parsed) continue;
+
+    const expId = `gist-inbox-${comment.id}`;
+    if (hasExpenseIdInState(state, expId)) {
+      // Already imported (or deleted by user) -> safe to remove from Gist inbox
+      commentIdsToDelete.push(comment.id);
+      continue;
+    }
+
+    let txDate = null;
+    if (parsed.rawDate) {
+      txDate = parseGermanOrIsoDate(parsed.rawDate) || new Date(parsed.rawDate);
+      if (Number.isNaN(txDate.getTime())) txDate = null;
+    }
+    if (!txDate) {
+      txDate = comment.created_at ? new Date(comment.created_at) : new Date();
+      if (Number.isNaN(txDate.getTime())) txDate = new Date();
+    }
+
+    const cycleKey = getCycleKeyForTimestamp(txDate);
+    const monthRec = ensureMonthRecord(cycleKey);
+    const dateLabel = new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(txDate);
+
+    const entry = {
+      id: expId,
+      amount: parsed.amount,
+      note: parsed.note,
+      source: parsed.source || 'Apple Pay',
+      dateLabel,
+      createdAt: txDate.getTime()
+    };
+
+    monthRec.expenses.push(entry);
+    monthRec.expenses.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    newlyAdded.push(entry);
+    commentIdsToDelete.push(comment.id);
+  }
+
+  if (newlyAdded.length > 0) {
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderApp();
+  }
+
+  return { newlyAdded, commentIdsToDelete };
+}
+
+async function deleteGistInboxComments(commentIds) {
+  if (!syncConfig.gistId || !syncConfig.gistToken || !Array.isArray(commentIds) || commentIds.length === 0) {
+    return;
+  }
+  await Promise.allSettled(
+    commentIds.map((commentId) =>
+      fetch(
+        `https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}/comments/${encodeURIComponent(commentId)}`,
+        {
+          method: 'DELETE',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${syncConfig.gistToken}`
+          }
+        }
+      )
+    )
+  );
+}
+
+async function patchGistState() {
+  const dailyNotif = buildDailyNotificationPayload();
+  const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+    method: 'PATCH',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${syncConfig.gistToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      description: 'Finanzplan Budget & Ausgaben Sync (iPhone & Mac)',
+      files: {
+        'finanzplan_state.json': {
+          content: JSON.stringify(state, null, 2)
+        },
+        'finanzplan_heute.txt': {
+          content: `${dailyNotif.title}\n${dailyNotif.body}`
+        }
+      }
+    })
+  });
+  return res.ok;
+}
+
+function notifyImportedInboxExpenses(newlyAdded) {
+  if (!Array.isArray(newlyAdded) || newlyAdded.length === 0) return;
+  if (newlyAdded.length === 1) {
+    const exp = newlyAdded[0];
+    showToast(`✓ ${exp.source} gebucht: ${formatEUR(exp.amount)} (${exp.note})`);
+  } else {
+    const total = newlyAdded.reduce((sum, e) => sum + e.amount, 0);
+    showToast(`✓ ${newlyAdded.length} Buchungen synchronisiert (${formatEUR(total)})`);
+  }
+}
+
 async function pullFromGist({ silent = false } = {}) {
   if (!syncConfig.gistId || !syncConfig.gistToken) {
     updateSyncIndicator('', 'Lokal');
@@ -1038,8 +1337,10 @@ async function pullFromGist({ silent = false } = {}) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const file = data.files && data.files['finanzplan_state.json'];
+    let remoteStateJson = '';
     if (file && file.content) {
       const remoteState = JSON.parse(file.content);
+      remoteStateJson = JSON.stringify(remoteState);
       const beforeJson = JSON.stringify(state);
       const merged = mergeStates(state, remoteState);
       const afterJson = JSON.stringify(merged);
@@ -1049,14 +1350,31 @@ async function pullFromGist({ silent = false } = {}) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderApp();
       }
-
-      // If merged state has changes that remote didn't have yet, push merged state back
-      if (JSON.stringify(remoteState) !== afterJson && (state.updatedAt || 0) > 0) {
-        isSyncing = false;
-        await pushToGist();
-        return;
-      }
     }
+
+    // Import any background POST Shortcut expenses from the Gist comments inbox
+    let inboxResult = { newlyAdded: [], commentIdsToDelete: [] };
+    if (Number(data.comments) > 0) {
+      const comments = await fetchGistInboxComments();
+      inboxResult = applyInboxCommentsToState(comments);
+    }
+
+    const needsPush =
+      inboxResult.newlyAdded.length > 0 ||
+      (remoteStateJson && remoteStateJson !== JSON.stringify(state) && (state.updatedAt || 0) > 0);
+
+    if (needsPush) {
+      const pushedOk = await patchGistState();
+      if (!pushedOk) throw new Error('PATCH failed');
+      if (inboxResult.commentIdsToDelete.length > 0) {
+        await deleteGistInboxComments(inboxResult.commentIdsToDelete);
+      }
+    } else if (inboxResult.commentIdsToDelete.length > 0) {
+      // Comments were already merged into remoteState by another device
+      await deleteGistInboxComments(inboxResult.commentIdsToDelete);
+    }
+
+    notifyImportedInboxExpenses(inboxResult.newlyAdded);
     updateSyncIndicator('synced', 'Synchron');
   } catch {
     updateSyncIndicator('error', 'Offline');
@@ -1088,6 +1406,7 @@ async function pushToGist() {
         Authorization: `Bearer ${syncConfig.gistToken}`
       }
     });
+    let inboxResult = { newlyAdded: [], commentIdsToDelete: [] };
     if (getRes.ok) {
       const getData = await getRes.json();
       const file = getData.files && getData.files['finanzplan_state.json'];
@@ -1097,30 +1416,20 @@ async function pushToGist() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderApp();
       }
+      if (Number(getData.comments) > 0) {
+        const comments = await fetchGistInboxComments();
+        inboxResult = applyInboxCommentsToState(comments);
+      }
     }
 
-    const dailyNotif = buildDailyNotificationPayload();
-    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
-      method: 'PATCH',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${syncConfig.gistToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        description: 'Finanzplan Budget & Ausgaben Sync (iPhone & Mac)',
-        files: {
-          'finanzplan_state.json': {
-            content: JSON.stringify(state, null, 2)
-          },
-          'finanzplan_heute.txt': {
-            content: `${dailyNotif.title}\n${dailyNotif.body}`
-          }
-        }
-      })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const pushedOk = await patchGistState();
+    if (!pushedOk) throw new Error('PATCH failed');
+
+    if (inboxResult.commentIdsToDelete.length > 0) {
+      await deleteGistInboxComments(inboxResult.commentIdsToDelete);
+    }
+
+    notifyImportedInboxExpenses(inboxResult.newlyAdded);
     updateSyncIndicator('synced', 'Synchron');
   } catch {
     updateSyncIndicator('error', 'Offline');
@@ -1757,12 +2066,34 @@ function bindEvents() {
   const openSyncModal = () => {
     document.getElementById('gistIdInput').value = syncConfig.gistId || '';
     document.getElementById('gistTokenInput').value = syncConfig.gistToken || '';
+    updateShortcutGuideUrls();
     shortcutDialog.showModal();
   };
   document.getElementById('openShortcutGuideBtn')?.addEventListener('click', openSyncModal);
   document.getElementById('openSyncBtn')?.addEventListener('click', openSyncModal);
 
-  document.getElementById('copyShortcutUrlBtn').addEventListener('click', async () => {
+  document.getElementById('gistIdInput')?.addEventListener('input', (e) => {
+    updateShortcutGuideUrls(e.target.value);
+  });
+
+  document.getElementById('copyShortcutPostUrlBtn')?.addEventListener('click', async () => {
+    const gId = document.getElementById('gistIdInput')?.value.trim() || syncConfig.gistId || DEFAULT_GIST_ID;
+    const postUrl = getShortcutPostEndpointUrl(gId);
+    await navigator.clipboard.writeText(postUrl);
+    showToast('📋 POST-URL für iPhone Kurzbefehl kopiert!');
+  });
+
+  document.getElementById('copyShortcutAuthHeaderBtn')?.addEventListener('click', async () => {
+    const gTok = document.getElementById('gistTokenInput')?.value.trim() || syncConfig.gistToken;
+    if (!gTok) {
+      showToast('Bitte zuerst unten deinen GitHub-Token eintragen.');
+      return;
+    }
+    await navigator.clipboard.writeText(`Bearer ${gTok}`);
+    showToast('🔑 Authorization-Header (Bearer …) kopiert!');
+  });
+
+  document.getElementById('copyShortcutUrlBtn')?.addEventListener('click', async () => {
     const baseUrl = `${window.location.origin}${window.location.pathname}?add=`;
     await navigator.clipboard.writeText(baseUrl);
     showToast('📋 Basis-Link für iPhone Kurzbefehl kopiert!');
@@ -1774,6 +2105,7 @@ function bindEvents() {
       gistToken: document.getElementById('gistTokenInput').value.trim()
     };
     localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+    updateShortcutGuideUrls();
     await pullFromGist();
     showToast('☁️ Cloud-Sync gespeichert & abgeglichen');
   });
