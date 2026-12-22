@@ -421,9 +421,29 @@
         <label for="recurringAmountInput">Betrag (&euro;)</label>
         <input type="text" inputmode="decimal" id="recurringAmountInput" class="input input-amount" required placeholder="z.B. 24,99">
       </div>
-      <div class="field-group">
+      <div id="recurringRhythmGroup" class="field-group">
+        <label for="recurringRhythmInput">Rhythmus</label>
+        <select id="recurringRhythmInput" class="input">
+          <option value="monthly">Monatlich / Quartalsweise</option>
+          <option value="interval">Alle X Tage (z.B. alle 14 Tage)</option>
+        </select>
+      </div>
+      <div id="recurringDayGroup" class="field-group">
         <label id="recurringDayLabel" for="recurringDayInput">Monatstag (z.B. 01., 15., Kreditkartenabrechnung oder Quartalsdaten 15.01.,15.04.,15.07.,15.10.)</label>
         <input type="text" id="recurringDayInput" class="input" placeholder="z.B. 15.">
+      </div>
+      <div id="recurringIntervalGroup" class="form-stack" style="gap: 0.65rem;" hidden>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 0.5rem;">
+          <div class="field-group">
+            <label for="recurringIntervalDaysInput">Alle X Tage</label>
+            <input type="number" id="recurringIntervalDaysInput" class="input" min="1" max="365" step="1" value="14">
+          </div>
+          <div class="field-group">
+            <label for="recurringAnchorDateInput">Referenzdatum</label>
+            <input type="date" id="recurringAnchorDateInput" class="input">
+          </div>
+        </div>
+        <p id="recurringIntervalPreview" class="dialog-subtitle" style="margin: 0;"></p>
       </div>
       <div class="dialog-actions">
         <button type="button" id="cancelRecurringBtn" class="btn">Abbrechen</button>
@@ -442,6 +462,7 @@
     <form id="editEntryForm" class="form-stack">
       <input type="hidden" id="editEntryType" value="">
       <input type="hidden" id="editEntryId" value="">
+      <input type="hidden" id="editEntrySchedKey" value="">
 
       <div class="field-group">
         <label id="editNameLabel" for="editNameInput">Bezeichnung</label>
@@ -458,7 +479,7 @@
         <span class="scope-heading">Betrag anpassen für:</span>
         <label class="scope-option">
           <input type="radio" name="editAmountScope" value="once" id="editScopeOnce">
-          <span>Nur diesen Zyklus (<span id="editScopeCycleLabel"></span>)</span>
+          <span id="editScopeOnceLabel">Nur diesen Zyklus (<span id="editScopeCycleLabel"></span>)</span>
         </label>
         <label class="scope-option">
           <input type="radio" name="editAmountScope" value="always" id="editScopeAlways" checked>
@@ -469,9 +490,31 @@
         </button>
       </div>
 
+      <div id="editRhythmGroup" class="field-group" hidden>
+        <label for="editRhythmInput">Rhythmus</label>
+        <select id="editRhythmInput" class="input">
+          <option value="monthly">Monatlich / Quartalsweise</option>
+          <option value="interval">Alle X Tage (z.B. alle 14 Tage)</option>
+        </select>
+      </div>
+
       <div id="editDayGroup" class="field-group">
         <label id="editDayLabel" for="editDayInput">Monatstag</label>
         <input type="text" id="editDayInput" class="input">
+      </div>
+
+      <div id="editIntervalGroup" class="form-stack" style="gap: 0.65rem;" hidden>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 0.5rem;">
+          <div class="field-group">
+            <label for="editIntervalDaysInput">Alle X Tage</label>
+            <input type="number" id="editIntervalDaysInput" class="input" min="1" max="365" step="1" value="14">
+          </div>
+          <div class="field-group">
+            <label for="editAnchorDateInput">Referenzdatum</label>
+            <input type="date" id="editAnchorDateInput" class="input">
+          </div>
+        </div>
+        <p id="editIntervalPreview" class="dialog-subtitle" style="margin: 0;"></p>
       </div>
 
       <div id="editDateGroup" class="field-group" hidden>

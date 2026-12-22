@@ -18,8 +18,7 @@ const DEFAULT_FIXED_BILLS = [
   { id: 'internet', name: 'Internet', amount: 32.97, dayLabel: '22.' },
   { id: 'clever', name: 'Clever', amount: 30.00, dayLabel: '' },
   { id: 'ija', name: 'IJA', amount: 15.00, dayLabel: '07.' },
-  { id: 'fit-1', name: 'Fitness 1', amount: 17.80, dayLabel: '01.' },
-  { id: 'fit-2', name: 'Fitness 2', amount: 17.80, dayLabel: '15.' },
+  { id: 'fit', name: 'Fitness', amount: 17.80, dayLabel: 'Alle 14 Tage', recurrence: 'interval', intervalDays: 14, anchorDate: '2026-12-01' },
   { id: 'scalable', name: 'Scalable Broker', amount: 250.00, dayLabel: '01.' },
   { id: 'yt-prem', name: 'YouTube Premium', amount: 8.99, dayLabel: 'Kreditkartenabrechnung' },
   { id: 'd-ticket', name: 'Deutschlandticket', amount: 59.85, dayLabel: '02.' }
@@ -515,14 +514,80 @@ function getEffectiveSalaryDate(year, monthOneBased) {
   return { nominal, effective, shifted: !isSameCalendarDay(nominal, effective) };
 }
 
+function diffCalendarDays(a, b) {
+  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcA - utcB) / 86400000);
+}
+
+function formatLocalIsoDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatShortDeDate(d) {
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+}
+
 /**
- * Computes both nominal and effective (Werktag-adjusted) due dates for a bill within the 20. -> 20. cycle.
- * For periodic/quarterly bills (e.g. "15.01.,15.04.,15.07.,15.10."), only returns a schedule if
- * one of its payment dates actually falls within the active cycle bounds; otherwise returns null.
+ * Computes all nominal and effective (Werktag-adjusted) due dates for a bill within the active cycle.
+ * Returns an array (0, 1, or multiple items for interval bills like every 14 days).
  */
-function getBillScheduleInCycle(bill, monthKey) {
+function getBillSchedulesInCycle(bill, monthKey) {
   const { start, end } = getCycleBounds(monthKey);
   const [y, m] = monthKey.split('-').map(Number);
+  const overrides = state.months?.[monthKey]?.amountOverrides;
+
+  // 0. Interval-based recurring bill (e.g. every 14 days)
+  if (bill.recurrence === 'interval') {
+    const intervalDays = Math.max(1, Math.min(365, Math.round(Number(bill.intervalDays) || 14)));
+    const anchor = parseGermanOrIsoDate(bill.anchorDate);
+    if (!anchor || Number.isNaN(anchor.getTime())) return [];
+
+    const daysToStart = diffCalendarDays(start, anchor);
+    const stepsToFirst = Math.ceil(daysToStart / intervalDays);
+    let cur = addDays(anchor, stepsToFirst * intervalDays);
+
+    const occurrences = [];
+    while (cur <= end) {
+      if (cur >= start) {
+        occurrences.push(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate(), 0, 0, 0, 0));
+      }
+      cur = addDays(cur, intervalDays);
+    }
+
+    const defaultAmount = bill.amount;
+    return occurrences.map((nominalDate, idx) => {
+      const effectiveDate = shiftToNextBusinessDay(nominalDate);
+      const isoDate = formatLocalIsoDate(nominalDate);
+      const schedKey = `${bill.id}@${isoDate}`;
+      const hasAmountOverride = Boolean(
+        overrides &&
+        Object.prototype.hasOwnProperty.call(overrides, schedKey) &&
+        Number.isFinite(Number(overrides[schedKey]))
+      );
+      const amount = hasAmountOverride ? Number(overrides[schedKey]) : defaultAmount;
+      return {
+        key: schedKey,
+        billId: bill.id,
+        nominalDate,
+        effectiveDate,
+        amount,
+        defaultAmount,
+        hasAmountOverride,
+        dayLabel: formatShortDeDate(nominalDate),
+        isQuarterly: false,
+        isInterval: true,
+        intervalDays,
+        occurrenceDateStr: isoDate,
+        occurrenceIndex: idx,
+        occurrenceCount: occurrences.length,
+        shifted: !isSameCalendarDay(nominalDate, effectiveDate)
+      };
+    });
+  }
 
   // 1. Check if bill specifies explicit quarterly or multi-month dates (e.g. "15.01.,15.04.,15.07.,15.10.")
   const multiDateMatches = Array.from((bill.dayLabel || '').matchAll(/(\d{1,2})\.(\d{1,2})\.?/g));
@@ -547,15 +612,16 @@ function getBillScheduleInCycle(bill, monthKey) {
 
     if (!matchedDate) {
       // Not due in this cycle!
-      return null;
+      return [];
     }
 
     const effectiveDate = shiftToNextBusinessDay(matchedDate);
     const defaultAmount = bill.quarterlyActual || bill.amount;
-    const overrides = state.months?.[monthKey]?.amountOverrides;
     const hasAmountOverride = Boolean(overrides && Object.prototype.hasOwnProperty.call(overrides, bill.id) && Number.isFinite(Number(overrides[bill.id])));
     const amount = hasAmountOverride ? Number(overrides[bill.id]) : defaultAmount;
-    return {
+    return [{
+      key: bill.id,
+      billId: bill.id,
       nominalDate: matchedDate,
       effectiveDate,
       amount,
@@ -563,13 +629,14 @@ function getBillScheduleInCycle(bill, monthKey) {
       hasAmountOverride,
       dayLabel: matchedDayLabel,
       isQuarterly: true,
+      isInterval: false,
       shifted: !isSameCalendarDay(matchedDate, effectiveDate)
-    };
+    }];
   }
 
   // 2. Regular monthly bill
   const billingDay = resolveBillingDay(bill.dayLabel);
-  if (!billingDay) return null;
+  if (!billingDay) return [];
   const startDay = getCycleStartDay();
   let nominalDate;
   if (billingDay >= startDay) {
@@ -581,10 +648,11 @@ function getBillScheduleInCycle(bill, monthKey) {
   }
   const effectiveDate = shiftToNextBusinessDay(nominalDate);
   const defaultAmount = bill.amount;
-  const overrides = state.months?.[monthKey]?.amountOverrides;
   const hasAmountOverride = Boolean(overrides && Object.prototype.hasOwnProperty.call(overrides, bill.id) && Number.isFinite(Number(overrides[bill.id])));
   const amount = hasAmountOverride ? Number(overrides[bill.id]) : defaultAmount;
-  return {
+  return [{
+    key: bill.id,
+    billId: bill.id,
     nominalDate,
     effectiveDate,
     amount,
@@ -592,8 +660,14 @@ function getBillScheduleInCycle(bill, monthKey) {
     hasAmountOverride,
     dayLabel: bill.dayLabel,
     isQuarterly: false,
+    isInterval: false,
     shifted: !isSameCalendarDay(nominalDate, effectiveDate)
-  };
+  }];
+}
+
+function getBillScheduleInCycle(bill, monthKey) {
+  const schedules = getBillSchedulesInCycle(bill, monthKey);
+  return schedules.length > 0 ? schedules[0] : null;
 }
 
 function getBillDueDateInCycle(bill, monthKey) {
@@ -602,19 +676,20 @@ function getBillDueDateInCycle(bill, monthKey) {
 }
 
 /**
- * Determines whether a fixed bill is considered Paid ("Bezahlt?") in the given 20.->20. cycle
+ * Determines whether a fixed bill (or a specific occurrence) is considered Paid ("Bezahlt?") in the given cycle.
  * Uses the Werktag-adjusted effectiveDate so weekend bills stay "Offen" until Monday.
  */
-function isBillPaidInMonth(bill, monthKey) {
+function isBillPaidInMonth(bill, monthKey, schedOverride = null) {
   const monthRec = ensureMonthRecord(monthKey);
-  if (Object.prototype.hasOwnProperty.call(monthRec.paidOverrides, bill.id)) {
-    return Boolean(monthRec.paidOverrides[bill.id]);
+  const sched = schedOverride || getBillScheduleInCycle(bill, monthKey);
+  const overrideKey = sched ? sched.key : bill.id;
+  if (Object.prototype.hasOwnProperty.call(monthRec.paidOverrides, overrideKey)) {
+    return Boolean(monthRec.paidOverrides[overrideKey]);
   }
   const todayKey = getTodayMonthKey();
   if (monthKey < todayKey) return true;
   if (monthKey > todayKey) return false;
 
-  const sched = getBillScheduleInCycle(bill, monthKey);
   if (!sched) return false;
   const now = new Date();
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -638,11 +713,10 @@ function isSalaryReceivedInMonth(monthKey) {
 function computeMonthMetrics(monthKey) {
   const monthRec = ensureMonthRecord(monthKey);
 
-  // Only include fixed bills that are actually scheduled in this cycle (filters out off-cycle quarterly bills)
+  // Only include fixed bills (and every occurrence of interval bills) scheduled in this cycle
   const activeBillsInCycle = [];
   for (const bill of state.fixedBills) {
-    const sched = getBillScheduleInCycle(bill, monthKey);
-    if (sched) {
+    for (const sched of getBillSchedulesInCycle(bill, monthKey)) {
       activeBillsInCycle.push({ bill, sched });
     }
   }
@@ -657,7 +731,7 @@ function computeMonthMetrics(monthKey) {
   let paidCount = 0;
 
   for (const { bill, sched } of activeBillsInCycle) {
-    const paid = isBillPaidInMonth(bill, monthKey);
+    const paid = isBillPaidInMonth(bill, monthKey, sched);
     if (paid) {
       fixedPaidSoFar += sched.amount;
       paidCount += 1;
@@ -808,8 +882,7 @@ function renderApp() {
   const fixedListEl = document.getElementById('fixedBillsList');
   const activeFixed = [];
   for (const bill of state.fixedBills) {
-    const sched = getBillScheduleInCycle(bill, activeMonthKey);
-    if (sched) {
+    for (const sched of getBillSchedulesInCycle(bill, activeMonthKey)) {
       activeFixed.push({ bill, sched });
     }
   }
@@ -824,13 +897,14 @@ function renderApp() {
       fixedListEl.appendChild(emptyLi);
     } else {
       for (const { bill, sched } of activeFixed) {
-        const paid = isBillPaidInMonth(bill, activeMonthKey);
-        const hasManualOverride = Object.prototype.hasOwnProperty.call(monthRec.paidOverrides, bill.id);
+        const paid = isBillPaidInMonth(bill, activeMonthKey, sched);
+        const hasManualOverride = Object.prototype.hasOwnProperty.call(monthRec.paidOverrides, sched.key);
         const dayText = sched.shifted
           ? `${sched.dayLabel || '—'} → ${wdFmt.format(sched.effectiveDate)}`
           : (sched.dayLabel || '—');
         const notes = [];
         if (sched.isQuarterly) notes.push('Quartal');
+        if (sched.isInterval) notes.push(`alle ${sched.intervalDays} Tg`);
         if (sched.hasAmountOverride) notes.push('angepasst');
         const nameExtra = notes.length > 0
           ? ` <span class="row-sub-inline" title="Standard: ${formatEUR(sched.defaultAmount)}">(${notes.join(', ')})</span>`
@@ -841,10 +915,12 @@ function renderApp() {
         li.className = `sheet-row row-editable${paid ? ' row-paid' : ''}`;
         li.setAttribute('data-edit-type', 'fixed');
         li.setAttribute('data-edit-id', bill.id);
-        const chkId = `chk-bill-${bill.id}`;
+        li.setAttribute('data-edit-sched-key', sched.key);
+        const chkId = `chk-bill-${sched.key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const ariaDay = sched.isInterval ? ` am ${sched.dayLabel}` : '';
         li.innerHTML = `
           <span class="col-check">
-            <input type="checkbox" class="row-checkbox" id="${chkId}" data-toggle-bill="${escapeHtml(bill.id)}" ${paid ? 'checked' : ''} aria-label="${escapeHtml(bill.name)} bezahlt">
+            <input type="checkbox" class="row-checkbox" id="${chkId}" data-toggle-bill="${escapeHtml(sched.key)}" ${paid ? 'checked' : ''} aria-label="${escapeHtml(bill.name)}${ariaDay} bezahlt">
           </span>
           <span class="col-name" title="${escapeHtml(bill.name)} — Tippen zum Bearbeiten">${escapeHtml(bill.name)}${nameExtra}${overrideMark}</span>
           <span class="col-day">${escapeHtml(dayText)}</span>
@@ -1636,10 +1712,11 @@ function bindEvents() {
     if (editRow && !e.target.closest('input, button, a')) {
       const editType = editRow.getAttribute('data-edit-type');
       const editId = editRow.getAttribute('data-edit-id');
+      const editSchedKey = editRow.getAttribute('data-edit-sched-key') || '';
       if (editType === 'salary') {
         openIncomeDialog();
       } else if (editType && editId) {
-        openEditEntryDialog(editType, editId);
+        openEditEntryDialog(editType, editId, editSchedKey);
       }
     }
   });
@@ -1804,8 +1881,55 @@ function bindEvents() {
     showToast(`✓ +${formatEUR(amt)} im Zyklus ${formatMonthLabel(targetMonthKey)} gespeichert`);
   });
 
+  // Helper: live preview of next 3 occurrences for interval bills
+  function formatIntervalPreview(intervalDaysRaw, anchorDateStr) {
+    const intervalDays = Math.max(1, Math.min(365, Math.round(Number(intervalDaysRaw) || 0)));
+    const anchor = parseGermanOrIsoDate(anchorDateStr);
+    if (!intervalDays || !anchor || Number.isNaN(anchor.getTime())) {
+      return 'Bitte Intervall und Referenzdatum angeben.';
+    }
+    const today = new Date();
+    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0, 0);
+    const daysToToday = diffCalendarDays(todayMidnight, anchor);
+    const steps = Math.ceil(daysToToday / intervalDays);
+    const start = addDays(anchor, steps * intervalDays);
+    const fmt = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    const dates = [0, 1, 2].map((i) => fmt.format(shiftToNextBusinessDay(addDays(start, i * intervalDays))));
+    return `Nächste Abbuchungen: ${dates.join(', ')}`;
+  }
+
+  function syncRecurringDialogMode() {
+    const type = document.getElementById('recurringTypeInput').value;
+    const rhythmGroup = document.getElementById('recurringRhythmGroup');
+    const rhythm = document.getElementById('recurringRhythmInput').value;
+    const dayGroup = document.getElementById('recurringDayGroup');
+    const intervalGroup = document.getElementById('recurringIntervalGroup');
+    const previewEl = document.getElementById('recurringIntervalPreview');
+
+    if (type === 'annual') {
+      rhythmGroup.hidden = true;
+      dayGroup.hidden = false;
+      intervalGroup.hidden = true;
+    } else {
+      rhythmGroup.hidden = false;
+      const isInterval = rhythm === 'interval';
+      dayGroup.hidden = isInterval;
+      intervalGroup.hidden = !isInterval;
+      if (isInterval && previewEl) {
+        previewEl.textContent = formatIntervalPreview(
+          document.getElementById('recurringIntervalDaysInput').value,
+          document.getElementById('recurringAnchorDateInput').value
+        );
+      }
+    }
+  }
+
   // Modal 3: Add Fixed or Annual Bill
   const fixedBillDialog = document.getElementById('fixedBillDialog');
+  document.getElementById('recurringRhythmInput')?.addEventListener('change', syncRecurringDialogMode);
+  document.getElementById('recurringIntervalDaysInput')?.addEventListener('input', syncRecurringDialogMode);
+  document.getElementById('recurringAnchorDateInput')?.addEventListener('change', syncRecurringDialogMode);
+
   document.getElementById('addFixedBillBtn').addEventListener('click', () => {
     document.getElementById('recurringTypeInput').value = 'monthly';
     document.getElementById('fixedBillDialogTitle').textContent = 'Monatliche Fixkosten hinzufügen';
@@ -1813,6 +1937,10 @@ function bindEvents() {
     document.getElementById('recurringNameInput').value = '';
     document.getElementById('recurringAmountInput').value = '';
     document.getElementById('recurringDayInput').value = '';
+    document.getElementById('recurringRhythmInput').value = 'monthly';
+    document.getElementById('recurringIntervalDaysInput').value = '14';
+    document.getElementById('recurringAnchorDateInput').value = formatLocalIsoDate(new Date());
+    syncRecurringDialogMode();
     fixedBillDialog.showModal();
   });
 
@@ -1823,6 +1951,7 @@ function bindEvents() {
     document.getElementById('recurringNameInput').value = '';
     document.getElementById('recurringAmountInput').value = '';
     document.getElementById('recurringDayInput').value = '';
+    syncRecurringDialogMode();
     fixedBillDialog.showModal();
   });
 
@@ -1847,19 +1976,38 @@ function bindEvents() {
         month: parseAnnualMonth(dayLabel)
       });
     } else {
-      state.fixedBills.push({
-        id: `fix-${Date.now()}`,
-        name,
-        amount,
-        dayLabel
-      });
+      const rhythm = document.getElementById('recurringRhythmInput').value;
+      if (rhythm === 'interval') {
+        const intervalDays = Math.max(1, Math.min(365, Math.round(Number(document.getElementById('recurringIntervalDaysInput').value) || 14)));
+        const anchorDate = document.getElementById('recurringAnchorDateInput').value;
+        if (!anchorDate || !parseGermanOrIsoDate(anchorDate)) {
+          showToast('Bitte ein gültiges Referenzdatum wählen.');
+          return;
+        }
+        state.fixedBills.push({
+          id: `fix-${Date.now()}`,
+          name,
+          amount,
+          dayLabel: `Alle ${intervalDays} Tage`,
+          recurrence: 'interval',
+          intervalDays,
+          anchorDate
+        });
+      } else {
+        state.fixedBills.push({
+          id: `fix-${Date.now()}`,
+          name,
+          amount,
+          dayLabel
+        });
+      }
     }
     saveState(true);
     fixedBillDialog.close();
     showToast(`${name} (${formatEUR(amount)}) gespeichert`);
   });
 
-  // Modal 3b: Bestehenden Eintrag bearbeiten (Fixkosten inkl. einmaliger Betrag, Jährlich, Ausgabe, Einnahme)
+  // Modal 3b: Bestehenden Eintrag bearbeiten (Fixkosten inkl. einmaliger Betrag & Intervall, Jährlich, Ausgabe, Einnahme)
   function parseAnnualMonth(label) {
     if (!label) return null;
     const dm = label.match(/\d{1,2}\.(\d{1,2})\.?/);
@@ -1873,10 +2021,29 @@ function bindEvents() {
     return idx >= 0 ? idx + 1 : null;
   }
 
+  function syncEditDialogRhythmMode() {
+    const type = document.getElementById('editEntryType').value;
+    if (type !== 'fixed') return;
+    const rhythm = document.getElementById('editRhythmInput').value;
+    const isInterval = rhythm === 'interval';
+    document.getElementById('editDayGroup').hidden = isInterval;
+    document.getElementById('editIntervalGroup').hidden = !isInterval;
+    if (isInterval) {
+      document.getElementById('editIntervalPreview').textContent = formatIntervalPreview(
+        document.getElementById('editIntervalDaysInput').value,
+        document.getElementById('editAnchorDateInput').value
+      );
+    }
+  }
+
+  document.getElementById('editRhythmInput')?.addEventListener('change', syncEditDialogRhythmMode);
+  document.getElementById('editIntervalDaysInput')?.addEventListener('input', syncEditDialogRhythmMode);
+  document.getElementById('editAnchorDateInput')?.addEventListener('change', syncEditDialogRhythmMode);
+
   const editEntryDialog = document.getElementById('editEntryDialog');
   const formatInputEur = (val) => formatEUR(val).replace(/\s*€$/, '');
 
-  function openEditEntryDialog(type, id) {
+  function openEditEntryDialog(type, id, schedKey = '') {
     const monthRec = ensureMonthRecord(activeMonthKey);
     const titleEl = document.getElementById('editEntryDialogTitle');
     const nameLabelEl = document.getElementById('editNameLabel');
@@ -1884,28 +2051,40 @@ function bindEvents() {
     const amountIn = document.getElementById('editAmountInput');
     const scopeGroup = document.getElementById('editScopeGroup');
     const scopeOnce = document.getElementById('editScopeOnce');
+    const scopeOnceLabel = document.getElementById('editScopeOnceLabel');
     const scopeAlways = document.getElementById('editScopeAlways');
     const resetOverrideBtn = document.getElementById('resetBillAmountOverrideBtn');
+    const rhythmGroup = document.getElementById('editRhythmGroup');
+    const rhythmIn = document.getElementById('editRhythmInput');
     const dayGroup = document.getElementById('editDayGroup');
     const dayLabelEl = document.getElementById('editDayLabel');
     const dayIn = document.getElementById('editDayInput');
+    const intervalGroup = document.getElementById('editIntervalGroup');
+    const intervalDaysIn = document.getElementById('editIntervalDaysInput');
+    const anchorDateIn = document.getElementById('editAnchorDateInput');
     const dateGroup = document.getElementById('editDateGroup');
     const dateIn = document.getElementById('editDateInput');
 
     document.getElementById('editEntryType').value = type;
     document.getElementById('editEntryId').value = id;
+    document.getElementById('editEntrySchedKey').value = schedKey || '';
 
     scopeGroup.hidden = true;
     resetOverrideBtn.hidden = true;
+    rhythmGroup.hidden = true;
     dayGroup.hidden = true;
+    intervalGroup.hidden = true;
     dateGroup.hidden = true;
 
     if (type === 'fixed') {
       const bill = state.fixedBills.find((b) => b.id === id);
       if (!bill) return;
-      const sched = getBillScheduleInCycle(bill, activeMonthKey);
+      const schedules = getBillSchedulesInCycle(bill, activeMonthKey);
+      const sched = (schedKey && schedules.find((s) => s.key === schedKey)) || schedules[0] || null;
       const currentAmount = sched ? sched.amount : bill.amount;
       const defaultAmount = sched ? sched.defaultAmount : bill.amount;
+      const overrideKey = sched ? sched.key : bill.id;
+      document.getElementById('editEntrySchedKey').value = overrideKey;
 
       titleEl.textContent = 'Fixkosten bearbeiten';
       nameLabelEl.textContent = 'Bezeichnung';
@@ -1913,7 +2092,11 @@ function bindEvents() {
       amountIn.value = formatInputEur(currentAmount);
 
       scopeGroup.hidden = false;
-      document.getElementById('editScopeCycleLabel').textContent = formatMonthLabel(activeMonthKey);
+      if (sched && sched.isInterval) {
+        scopeOnceLabel.textContent = `Nur diesen Termin (${sched.dayLabel})`;
+      } else {
+        scopeOnceLabel.innerHTML = `Nur diesen Zyklus (<span id="editScopeCycleLabel">${escapeHtml(formatMonthLabel(activeMonthKey))}</span>)`;
+      }
       if (sched && sched.hasAmountOverride) {
         scopeOnce.checked = true;
         resetOverrideBtn.hidden = false;
@@ -1923,9 +2106,14 @@ function bindEvents() {
         scopeAlways.checked = true;
       }
 
-      dayGroup.hidden = false;
+      rhythmGroup.hidden = false;
+      const isInterval = bill.recurrence === 'interval';
+      rhythmIn.value = isInterval ? 'interval' : 'monthly';
       dayLabelEl.textContent = 'Monatstag (z.B. 01., 15., Kreditkartenabrechnung oder Quartalsdaten)';
-      dayIn.value = bill.dayLabel || '';
+      dayIn.value = isInterval ? '' : (bill.dayLabel || '');
+      intervalDaysIn.value = String(bill.intervalDays || 14);
+      anchorDateIn.value = bill.anchorDate || (sched ? formatLocalIsoDate(sched.nominalDate) : formatLocalIsoDate(new Date()));
+      syncEditDialogRhythmMode();
     } else if (type === 'annual') {
       const ann = state.annualBills.find((a) => a.id === id);
       if (!ann) return;
@@ -1964,9 +2152,10 @@ function bindEvents() {
 
   document.getElementById('resetBillAmountOverrideBtn')?.addEventListener('click', () => {
     const id = document.getElementById('editEntryId').value;
+    const schedKey = document.getElementById('editEntrySchedKey').value || id;
     const monthRec = ensureMonthRecord(activeMonthKey);
-    if (monthRec.amountOverrides && Object.prototype.hasOwnProperty.call(monthRec.amountOverrides, id)) {
-      delete monthRec.amountOverrides[id];
+    if (monthRec.amountOverrides && Object.prototype.hasOwnProperty.call(monthRec.amountOverrides, schedKey)) {
+      delete monthRec.amountOverrides[schedKey];
       saveState(true);
       editEntryDialog.close();
       showToast('Betrag auf Standard zurückgesetzt');
@@ -1998,6 +2187,7 @@ function bindEvents() {
     e.preventDefault();
     const type = document.getElementById('editEntryType').value;
     const id = document.getElementById('editEntryId').value;
+    const schedKey = document.getElementById('editEntrySchedKey').value || id;
     const name = document.getElementById('editNameInput').value.trim();
     const amount = parseFlexibleAmount(document.getElementById('editAmountInput').value);
     if (!name || !Number.isFinite(amount) || amount < 0) {
@@ -2011,23 +2201,41 @@ function bindEvents() {
       const bill = state.fixedBills.find((b) => b.id === id);
       if (!bill) return;
       bill.name = name;
-      bill.dayLabel = document.getElementById('editDayInput').value.trim();
+      const rhythm = document.getElementById('editRhythmInput').value;
+      if (rhythm === 'interval') {
+        const intervalDays = Math.max(1, Math.min(365, Math.round(Number(document.getElementById('editIntervalDaysInput').value) || 14)));
+        const anchorDate = document.getElementById('editAnchorDateInput').value;
+        if (!anchorDate || !parseGermanOrIsoDate(anchorDate)) {
+          showToast('Bitte ein gültiges Referenzdatum wählen.');
+          return;
+        }
+        bill.recurrence = 'interval';
+        bill.intervalDays = intervalDays;
+        bill.anchorDate = anchorDate;
+        bill.dayLabel = `Alle ${intervalDays} Tage`;
+      } else {
+        bill.recurrence = 'monthly';
+        delete bill.intervalDays;
+        delete bill.anchorDate;
+        bill.dayLabel = document.getElementById('editDayInput').value.trim();
+      }
       const scope = document.getElementById('editScopeOnce').checked ? 'once' : 'always';
 
       if (scope === 'once') {
         const defaultAmt = bill.quarterlyActual || bill.amount;
         if (Math.abs(amount - defaultAmt) < 0.005) {
-          delete monthRec.amountOverrides[bill.id];
+          delete monthRec.amountOverrides[schedKey];
         } else {
-          monthRec.amountOverrides[bill.id] = amount;
+          monthRec.amountOverrides[schedKey] = amount;
         }
         saveState(true);
         editEntryDialog.close();
-        showToast(`${name} für diesen Zyklus auf ${formatEUR(amount)} angepasst`);
+        showToast(`${name} für diesen Termin/Zyklus auf ${formatEUR(amount)} angepasst`);
         return;
       } else {
         bill.amount = amount;
         if (bill.quarterlyActual) bill.quarterlyActual = amount;
+        delete monthRec.amountOverrides[schedKey];
         delete monthRec.amountOverrides[bill.id];
       }
     } else if (type === 'annual') {
@@ -2196,12 +2404,12 @@ function buildDailyNotificationPayload() {
   const dueTomorrow = [];
 
   for (const bill of state.fixedBills) {
-    const sched = getBillScheduleInCycle(bill, todayKey);
-    if (!sched) continue;
-    if (isSameCalendarDay(sched.effectiveDate, todayMidnight)) {
-      dueToday.push(`${bill.name} (${formatEUR(sched.amount)})`);
-    } else if (isSameCalendarDay(sched.effectiveDate, tomorrowMidnight)) {
-      dueTomorrow.push(`${bill.name} (${formatEUR(sched.amount)})`);
+    for (const sched of getBillSchedulesInCycle(bill, todayKey)) {
+      if (isSameCalendarDay(sched.effectiveDate, todayMidnight)) {
+        dueToday.push(`${bill.name} (${formatEUR(sched.amount)})`);
+      } else if (isSameCalendarDay(sched.effectiveDate, tomorrowMidnight)) {
+        dueTomorrow.push(`${bill.name} (${formatEUR(sched.amount)})`);
+      }
     }
   }
 
@@ -2294,25 +2502,30 @@ function downloadUpcomingBillsIcs() {
   for (let i = 0; i < 6; i++) {
     const cycKey = shiftMonthKey(startCycle, i);
     for (const bill of state.fixedBills) {
-      const sched = getBillScheduleInCycle(bill, cycKey);
-      if (!sched) continue;
-      const dStr = formatIcsDate(sched.effectiveDate);
-      const nextDStr = formatIcsDate(addDays(sched.effectiveDate, 1));
-      const shiftInfo = sched.shifted ? ' (verschoben wegen Wochenende/Feiertag)' : '';
-      lines.push(
-        'BEGIN:VEVENT',
-        `UID:finanzplan-${bill.id}-${cycKey}@sidkioku.github.io`,
-        `DTSTART;VALUE=DATE:${dStr}`,
-        `DTEND;VALUE=DATE:${nextDStr}`,
-        `SUMMARY:💶 ${bill.name}: ${formatEUR(sched.amount)}`,
-        `DESCRIPTION:Fixkosten-Abbuchung${sched.isQuarterly ? ' (Quartalsweise)' : ''}${shiftInfo}`,
-        'BEGIN:VALARM',
-        'TRIGGER:PT9H',
-        'ACTION:DISPLAY',
-        `DESCRIPTION:Heute fällig: ${bill.name} (${formatEUR(sched.amount)})`,
-        'END:VALARM',
-        'END:VEVENT'
-      );
+      for (const sched of getBillSchedulesInCycle(bill, cycKey)) {
+        const dStr = formatIcsDate(sched.effectiveDate);
+        const nextDStr = formatIcsDate(addDays(sched.effectiveDate, 1));
+        const shiftInfo = sched.shifted ? ' (verschoben wegen Wochenende/Feiertag)' : '';
+        const rhythmInfo = sched.isQuarterly
+          ? ' (Quartalsweise)'
+          : sched.isInterval
+            ? ` (alle ${sched.intervalDays} Tage)`
+            : '';
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:finanzplan-${sched.key}-${cycKey}@sidkioku.github.io`,
+          `DTSTART;VALUE=DATE:${dStr}`,
+          `DTEND;VALUE=DATE:${nextDStr}`,
+          `SUMMARY:💶 ${bill.name}: ${formatEUR(sched.amount)}`,
+          `DESCRIPTION:Fixkosten-Abbuchung${rhythmInfo}${shiftInfo}`,
+          'BEGIN:VALARM',
+          'TRIGGER:PT9H',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:Heute fällig: ${bill.name} (${formatEUR(sched.amount)})`,
+          'END:VALARM',
+          'END:VEVENT'
+        );
+      }
     }
   }
 
