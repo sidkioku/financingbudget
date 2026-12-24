@@ -825,7 +825,7 @@ function renderApp() {
   setTxt('accSalaryRemaining', formatEUR(m.salaryAccountRemaining));
   setTxt(
     'accSalaryMeta',
-    `Gesamt ${formatEUR(m.fixedBaselineWithReserve)} · ${m.paidCount}/${m.activeBillsCount} bezahlt`
+    `Gesamt ${formatEUR(m.fixedBaselineWithReserve)}, ${m.paidCount} von ${m.activeBillsCount} bezahlt`
   );
 
   const budgetValEl = document.getElementById('accBudgetRemaining');
@@ -846,6 +846,21 @@ function renderApp() {
     `${formatEUR(m.totalMonthlyIncome)} − ${formatEUR(m.fixedBaselineWithReserve)} − ${formatEUR(m.monthlyBudget)}`
   );
 
+  // Proportional paycheck allocation bar
+  const allocFixed = Math.max(0, m.fixedBaselineWithReserve);
+  const allocBudget = Math.max(0, m.monthlyBudget);
+  const allocScalable = Math.max(0, m.scalableTransfer);
+  const allocTotal = Math.max(allocFixed + allocBudget + allocScalable, m.totalMonthlyIncome || 0);
+  const setWidth = (id, part) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const pct = allocTotal > 0 ? (part / allocTotal) * 100 : 0;
+    el.style.inlineSize = `${pct.toFixed(2)}%`;
+  };
+  setWidth('allocFixedSeg', allocFixed);
+  setWidth('allocBudgetSeg', allocBudget);
+  setWidth('allocScalableSeg', allocScalable);
+
   // Sidebar & Mobile Bottom Nav counts
   document.querySelectorAll('[data-fixed-open-count]').forEach((el) => {
     el.textContent = openBillsCount > 0 ? String(openBillsCount) : '';
@@ -863,7 +878,7 @@ function renderApp() {
   const dueNotices = [];
   for (const ann of state.annualBills) {
     if (ann.month === startMonthNum || ann.month === endMonthNum) {
-      dueNotices.push(`${ann.name} (${formatEUR(ann.amount)} · ${ann.dateLabel})`);
+      dueNotices.push(`${ann.name} (${formatEUR(ann.amount)}, ${ann.dateLabel})`);
     }
   }
   const bannerEl = document.getElementById('specialDebitBanner');
@@ -1018,7 +1033,7 @@ function renderApp() {
       </span>
       <span class="col-name">Monatliches Gehalt</span>
       <span class="col-day">${escapeHtml(salDayText)}</span>
-      <span class="col-amount" style="color: var(--positive);">+${formatEUR(m.baseSalary)}</span>
+      <span class="col-amount col-amount-positive">+${formatEUR(m.baseSalary)}</span>
       <span class="col-action">
         <button type="button" class="row-delete-btn" id="editSalaryInlineBtn" aria-label="Gehalt ändern">&#9998;</button>
       </span>
@@ -1037,7 +1052,7 @@ function renderApp() {
         </span>
         <span class="col-name">${escapeHtml(inc.title)} <span class="row-sub-inline">${inc.received ? '' : '(offen)'}</span></span>
         <span class="col-day">${escapeHtml(inc.dateLabel || '')}</span>
-        <span class="col-amount" style="color: var(--positive);">+${formatEUR(inc.amount)}</span>
+        <span class="col-amount col-amount-positive">+${formatEUR(inc.amount)}</span>
         <span class="col-action">
           <button type="button" class="row-delete-btn" data-del-income="${escapeHtml(inc.id)}" aria-label="Einnahme löschen">&times;</button>
         </span>

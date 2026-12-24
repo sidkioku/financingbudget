@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- MANDATORY: Declare support for both light and dark themes -->
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#0d6b63" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1214" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Finanzplan">
@@ -14,23 +15,32 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="copilot-layout">
-    <!-- Desktop Left Sidebar (Finanzfluss Copilot Style) -->
+    <!-- Desktop Left Sidebar -->
     <aside class="sidebar" aria-label="Hauptnavigation">
       <div class="sidebar-brand">
-        <span class="brand-mark" aria-hidden="true">F</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="4.2" rx="1.2" fill="currentColor"/>
+            <rect x="3" y="10" width="12.5" height="4.2" rx="1.2" fill="currentColor" opacity="0.72"/>
+            <rect x="3" y="16" width="7" height="4.2" rx="1.2" fill="#f5b942"/>
+          </svg>
+        </span>
         <div>
           <div class="brand-name">Finanzplan</div>
-          <div class="brand-tag">3-Konten-Planer</div>
+          <div class="brand-tag">Drei-Konten-Buch</div>
         </div>
       </div>
 
       <nav class="sidebar-nav" aria-label="Bereiche">
         <button type="button" class="nav-item active" data-target-view="view-fixed" aria-current="page">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2"/>
             <line x1="3" y1="10" x2="21" y2="10"/>
             <line x1="7" y1="15" x2="11" y2="15"/>
@@ -40,7 +50,7 @@
         </button>
 
         <button type="button" class="nav-item" data-target-view="view-budget">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5z"/>
             <path d="M16 12h5"/>
           </svg>
@@ -50,13 +60,13 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="nav-item" data-open-sync title="Cloud-Sync &amp; Apple Pay">
-          <span class="sync-dot"></span>
+        <button type="button" class="nav-item" data-open-sync title="Cloud-Sync und Apple Pay">
+          <span class="sync-dot" aria-hidden="true"></span>
           <span class="nav-label sync-label">Lokal</span>
         </button>
 
         <button type="button" class="nav-item" data-open-tools>
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
@@ -72,8 +82,8 @@
         <header class="topbar">
           <div class="topbar-title-group">
             <h1 id="activePageTitle" class="page-title">Gehaltskonto</h1>
-            <button type="button" class="mobile-sync-btn" data-open-sync title="Cloud-Sync &amp; Apple Pay">
-              <span class="sync-dot"></span>
+            <button type="button" class="mobile-sync-btn" data-open-sync title="Cloud-Sync und Apple Pay">
+              <span class="sync-dot" aria-hidden="true"></span>
               <span class="sync-label">Lokal</span>
             </button>
           </div>
@@ -85,25 +95,42 @@
           </div>
         </header>
 
-        <!-- 3-Konten-Übersicht (Copilot KPI Strip) -->
-        <section class="accounts-strip" aria-label="3-Konten-Übersicht">
-          <button type="button" class="account-cell" data-jump-view="view-fixed">
-            <span class="account-label"><span class="acc-dot acc-dot-blue"></span>Gehaltskonto &middot; noch offen</span>
-            <span id="accSalaryRemaining" class="account-value">0,00 &euro;</span>
-            <span id="accSalaryMeta" class="account-meta">Gesamt 0,00 &euro; &middot; 0/0 bezahlt</span>
-          </button>
+        <!-- Unified 3-Account Ledger Ribbon -->
+        <section class="accounts-ribbon" aria-label="Drei-Konten-Übersicht">
+          <div class="accounts-strip">
+            <button type="button" class="account-cell account-cell-salary" data-jump-view="view-fixed">
+              <span class="account-label">
+                <span class="acc-swatch acc-swatch-petrol" aria-hidden="true"></span>
+                <span>Gehaltskonto offen</span>
+              </span>
+              <span id="accSalaryRemaining" class="account-value">0,00 &euro;</span>
+              <span id="accSalaryMeta" class="account-meta">Gesamt 0,00 &euro;, 0 von 0 bezahlt</span>
+            </button>
 
-          <button type="button" class="account-cell" data-jump-view="view-budget">
-            <span class="account-label"><span class="acc-dot acc-dot-green"></span>Ausgabenkonto &middot; noch frei</span>
-            <span id="accBudgetRemaining" class="account-value positive">0,00 &euro;</span>
-            <span id="accBudgetMeta" class="account-meta">von 500,00 &euro; Monatsbudget</span>
-          </button>
+            <button type="button" class="account-cell account-cell-budget" data-jump-view="view-budget">
+              <span class="account-label">
+                <span class="acc-swatch acc-swatch-emerald" aria-hidden="true"></span>
+                <span>Ausgabenkonto frei</span>
+              </span>
+              <span id="accBudgetRemaining" class="account-value positive">0,00 &euro;</span>
+              <span id="accBudgetMeta" class="account-meta">von 500,00 &euro; Monatsbudget</span>
+            </button>
 
-          <button type="button" class="account-cell" id="openScalableSettingsBtn">
-            <span class="account-label"><span class="acc-dot acc-dot-indigo"></span>Scalable &middot; Überweisung</span>
-            <span id="accScalableTransfer" class="account-value">0,00 &euro;</span>
-            <span id="accScalableMeta" class="account-meta">Gehalt &minus; Fixkosten &minus; Budget</span>
-          </button>
+            <button type="button" class="account-cell account-cell-scalable" id="openScalableSettingsBtn">
+              <span class="account-label">
+                <span class="acc-swatch acc-swatch-brass" aria-hidden="true"></span>
+                <span>Scalable Überweisung</span>
+              </span>
+              <span id="accScalableTransfer" class="account-value">0,00 &euro;</span>
+              <span id="accScalableMeta" class="account-meta">Gehalt abzgl. Fixkosten und Budget</span>
+            </button>
+          </div>
+
+          <div class="allocation-bar" aria-hidden="true">
+            <span id="allocFixedSeg" class="alloc-seg alloc-fixed"></span>
+            <span id="allocBudgetSeg" class="alloc-seg alloc-budget"></span>
+            <span id="allocScalableSeg" class="alloc-seg alloc-scalable"></span>
+          </div>
         </section>
 
     <!-- TAB 1 (Standard): GEHALTSKONTO / FIXKOSTEN -->
@@ -117,7 +144,7 @@
           <h2 id="fixed-bills-heading" class="sheet-heading">Fixkosten im Zyklus</h2>
           <div class="toolbar-links">
             <button type="button" id="resetOverridesBtn" class="text-btn" title="Manuelle Haken auf automatische Werktags-Erkennung zurücksetzen">Auto-Status</button>
-            <button type="button" id="addFixedBillBtn" class="text-btn text-btn-strong">+ Posten</button>
+            <button type="button" id="addFixedBillBtn" class="text-btn text-btn-strong">Posten anlegen</button>
           </div>
         </div>
 
@@ -148,16 +175,16 @@
             <div class="reserve-panel">
               <div class="reserve-panel-header">
                 <span class="row-sub-inline">Gesamt pro Jahr: <strong id="annualTotalCell">0,00 &euro;</strong></span>
-                <button type="button" id="addAnnualBillBtn" class="text-btn text-btn-strong">+ Jährliche Zahlung</button>
+                <button type="button" id="addAnnualBillBtn" class="text-btn text-btn-strong">Jahresposten anlegen</button>
               </div>
               <ul id="annualBillsList" class="sheet-list" aria-live="polite"></ul>
             </div>
           </details>
 
-          <!-- Excel-artige Summenzeile -->
+          <!-- Summenzeile -->
           <div class="sheet-footer">
             <div class="footer-metric">
-              <span class="footer-label">Gesamt (inkl. Rücklage)</span>
+              <span class="footer-label">Gesamt mit Rücklage</span>
               <strong id="fixedTotalWithReserveCell" class="num">0,00 &euro;</strong>
             </div>
             <div class="footer-metric">
@@ -165,7 +192,7 @@
               <strong id="fixedPaidAmountCell" class="num">0,00 &euro;</strong>
             </div>
             <div class="footer-metric">
-              <span class="footer-label">Muss auf Gehaltskonto bleiben</span>
+              <span class="footer-label">Bleibt auf Gehaltskonto</span>
               <strong id="fixedStayOnAccountCell" class="num emphasis">0,00 &euro;</strong>
             </div>
           </div>
@@ -210,8 +237,8 @@
 
       <section class="sheet-section" aria-labelledby="incomes-heading">
         <div class="sheet-toolbar">
-          <h2 id="incomes-heading" class="sheet-heading">Einnahmen &amp; Überweisungsbasis</h2>
-          <button type="button" id="openIncomeDialogBtn" class="text-btn text-btn-strong">Gehalt / Budget / + Einnahme</button>
+          <h2 id="incomes-heading" class="sheet-heading">Einnahmen und Basis</h2>
+          <button type="button" id="openIncomeDialogBtn" class="text-btn text-btn-strong">Anpassen oder hinzufügen</button>
         </div>
 
         <div class="sheet-table">
@@ -222,11 +249,11 @@
       </div>
     </main>
 
-    <!-- iPhone / Mobile Bottom Tab Bar (Finanzfluss Copilot iOS Style) -->
+    <!-- iPhone / Mobile Bottom Tab Bar -->
     <nav class="bottom-nav" aria-label="Mobile Navigation">
       <button type="button" class="bottom-nav-item active" data-target-view="view-fixed" aria-current="page">
         <span class="bottom-icon-wrap">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2"/>
             <line x1="3" y1="10" x2="21" y2="10"/>
             <line x1="7" y1="15" x2="11" y2="15"/>
@@ -238,7 +265,7 @@
 
       <button type="button" class="bottom-nav-item" data-target-view="view-budget">
         <span class="bottom-icon-wrap">
-          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5z"/>
             <path d="M16 12h5"/>
           </svg>
