@@ -609,6 +609,14 @@ textarea {
   padding: 0;
 }
 
+#fixedBillsList:empty {
+  min-block-size: 620px;
+}
+
+#variableExpenseList:empty {
+  min-block-size: 56px;
+}
+
 .sheet-row {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) auto 108px 30px;

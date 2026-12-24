@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Finanzplan">
+  <meta name="description" content="Finanzplan – Lokaler Drei-Konten-Budgetplaner für Gehaltskonto, Ausgabenkonto und Scalable mit Apple Pay Kurzbefehl und optionalem Gist-Sync.">
   <title>Finanzplan</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,7 +18,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -135,10 +137,6 @@
 
     <!-- TAB 1 (Standard): GEHALTSKONTO / FIXKOSTEN -->
     <div id="view-fixed" class="spa-view" aria-hidden="false" tabindex="-1">
-      <div id="specialDebitBanner" class="notice-line" hidden>
-        <span id="specialDebitText"></span>
-      </div>
-
       <section class="sheet-section" aria-labelledby="fixed-bills-heading">
         <div class="sheet-toolbar">
           <h2 id="fixed-bills-heading" class="sheet-heading">Fixkosten im Zyklus</h2>
@@ -198,6 +196,10 @@
           </div>
         </div>
       </section>
+
+      <div id="specialDebitBanner" class="notice-line" hidden>
+        <span id="specialDebitText"></span>
+      </div>
     </div>
 
     <!-- TAB 2: AUSGABENKONTO / MONATSBUDGET -->
