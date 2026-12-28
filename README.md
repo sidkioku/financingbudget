@@ -11,7 +11,7 @@ Eine schlanke, lokal gespeicherte Progressive Web App (PWA) für die persönlich
   - Eine proportionale Verteilungsleiste direkt darunter zeigt die Aufteilung auf einen Blick.
 
 - **Flexible Fixkosten (`Fixkosten im Zyklus`)**
-  - Monatliche Posten nach Tag (z. B. `01.`, `15.`), Kreditkartenabrechnung, Quartalszahlungen (z. B. `15.01.,15.04.,15.07.,15.10.`) und Intervall-Buchungen (z. B. alle 14 Tage ab einem Referenzdatum).
+  - Monatliche Posten nach Tag (z. B. `01.`, `15.`), Kreditkartenabrechnung, Quartalszahlungen (z. B. `15.01.,15.04.,15.07.,15.10.`), Intervall-Buchungen (z. B. alle 14 Tage ab einem Referenzdatum) und einmalige Ausgaben mit festem Fälligkeitsdatum (außerhalb des Monatsbudgets, z. B. Studiengebühren).
   - Automatische Werktags-Verschiebung bei Fälligkeiten am Wochenende, manuelle Haken zum Überschreiben sowie Reset über `Auto-Status`.
   - Beträge können beim Bearbeiten wahlweise nur für den aktuellen Zyklus oder dauerhaft als Standard angepasst werden.
   - Ausklappbare **Jahres-Rücklage (`÷ 12`)**, die ein Zwölftel der jährlichen Kosten monatlich einplant und fällige Jahreszahlungen im aktiven Zyklus hervorhebt.

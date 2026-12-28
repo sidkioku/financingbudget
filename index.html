@@ -455,6 +455,7 @@
         <select id="recurringRhythmInput" class="input">
           <option value="monthly">Monatlich / Quartalsweise</option>
           <option value="interval">Alle X Tage (z.B. alle 14 Tage)</option>
+          <option value="once">Einmalig (nicht im Monatsbudget)</option>
         </select>
       </div>
       <div id="recurringDayGroup" class="field-group">
@@ -473,6 +474,13 @@
           </div>
         </div>
         <p id="recurringIntervalPreview" class="dialog-subtitle" style="margin: 0;"></p>
+      </div>
+      <div id="recurringOnceGroup" class="form-stack" style="gap: 0.45rem;" hidden>
+        <div class="field-group">
+          <label for="recurringDueDateInput">Fälligkeitsdatum</label>
+          <input type="date" id="recurringDueDateInput" class="input">
+        </div>
+        <p id="recurringOncePreview" class="dialog-subtitle" style="margin: 0;"></p>
       </div>
       <div class="dialog-actions">
         <button type="button" id="cancelRecurringBtn" class="btn">Abbrechen</button>
@@ -524,6 +532,7 @@
         <select id="editRhythmInput" class="input">
           <option value="monthly">Monatlich / Quartalsweise</option>
           <option value="interval">Alle X Tage (z.B. alle 14 Tage)</option>
+          <option value="once">Einmalig (nicht im Monatsbudget)</option>
         </select>
       </div>
 
@@ -547,8 +556,9 @@
       </div>
 
       <div id="editDateGroup" class="field-group" hidden>
-        <label for="editDateInput">Erwartetes Datum</label>
+        <label id="editDateLabel" for="editDateInput">Erwartetes Datum</label>
         <input type="date" id="editDateInput" class="input">
+        <p id="editDatePreview" class="dialog-subtitle" style="margin: 0;" hidden></p>
       </div>
 
       <div class="dialog-actions dialog-actions-split">

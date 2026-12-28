@@ -540,7 +540,38 @@ function getBillSchedulesInCycle(bill, monthKey) {
   const [y, m] = monthKey.split('-').map(Number);
   const overrides = state.months?.[monthKey]?.amountOverrides;
 
-  // 0. Interval-based recurring bill (e.g. every 14 days)
+  // 0. One-time bill (outside monthly spending budget, e.g. tuition fees in February)
+  if (bill.recurrence === 'once') {
+    const nominalDate = parseGermanOrIsoDate(bill.dueDate);
+    if (!nominalDate || Number.isNaN(nominalDate.getTime())) return [];
+    if (nominalDate < start || nominalDate > end) return [];
+
+    const effectiveDate = shiftToNextBusinessDay(nominalDate);
+    const defaultAmount = bill.amount;
+    const hasAmountOverride = Boolean(
+      overrides &&
+      Object.prototype.hasOwnProperty.call(overrides, bill.id) &&
+      Number.isFinite(Number(overrides[bill.id]))
+    );
+    const amount = hasAmountOverride ? Number(overrides[bill.id]) : defaultAmount;
+    return [{
+      key: bill.id,
+      billId: bill.id,
+      nominalDate,
+      effectiveDate,
+      amount,
+      defaultAmount,
+      hasAmountOverride,
+      dayLabel: formatShortDeDate(nominalDate),
+      isQuarterly: false,
+      isInterval: false,
+      isOnce: true,
+      dueDateStr: formatLocalIsoDate(nominalDate),
+      shifted: !isSameCalendarDay(nominalDate, effectiveDate)
+    }];
+  }
+
+  // 0b. Interval-based recurring bill (e.g. every 14 days)
   if (bill.recurrence === 'interval') {
     const intervalDays = Math.max(1, Math.min(365, Math.round(Number(bill.intervalDays) || 14)));
     const anchor = parseGermanOrIsoDate(bill.anchorDate);
@@ -918,6 +949,7 @@ function renderApp() {
           ? `${sched.dayLabel || '—'} → ${wdFmt.format(sched.effectiveDate)}`
           : (sched.dayLabel || '—');
         const notes = [];
+        if (sched.isOnce) notes.push('einmalig');
         if (sched.isQuarterly) notes.push('Quartal');
         if (sched.isInterval) notes.push(`alle ${sched.intervalDays} Tg`);
         if (sched.hasAmountOverride) notes.push('angepasst');
@@ -1913,41 +1945,62 @@ function bindEvents() {
     return `Nächste Abbuchungen: ${dates.join(', ')}`;
   }
 
+  // Helper: live preview of which cycle a one-time bill falls into
+  function formatOnceCyclePreview(dueDateStr) {
+    const due = parseGermanOrIsoDate(dueDateStr);
+    if (!due || Number.isNaN(due.getTime())) {
+      return 'Bitte ein gültiges Fälligkeitsdatum wählen.';
+    }
+    const targetKey = getCycleKeyForDate(due);
+    return `Erscheint im Zyklus ${formatMonthLabel(targetKey)} (nicht im Monatsbudget).`;
+  }
+
   function syncRecurringDialogMode() {
     const type = document.getElementById('recurringTypeInput').value;
     const rhythmGroup = document.getElementById('recurringRhythmGroup');
     const rhythm = document.getElementById('recurringRhythmInput').value;
     const dayGroup = document.getElementById('recurringDayGroup');
     const intervalGroup = document.getElementById('recurringIntervalGroup');
+    const onceGroup = document.getElementById('recurringOnceGroup');
     const previewEl = document.getElementById('recurringIntervalPreview');
+    const oncePreviewEl = document.getElementById('recurringOncePreview');
 
     if (type === 'annual') {
       rhythmGroup.hidden = true;
       dayGroup.hidden = false;
       intervalGroup.hidden = true;
+      if (onceGroup) onceGroup.hidden = true;
     } else {
       rhythmGroup.hidden = false;
       const isInterval = rhythm === 'interval';
-      dayGroup.hidden = isInterval;
+      const isOnce = rhythm === 'once';
+      dayGroup.hidden = isInterval || isOnce;
       intervalGroup.hidden = !isInterval;
+      if (onceGroup) onceGroup.hidden = !isOnce;
       if (isInterval && previewEl) {
         previewEl.textContent = formatIntervalPreview(
           document.getElementById('recurringIntervalDaysInput').value,
           document.getElementById('recurringAnchorDateInput').value
         );
       }
+      if (isOnce && oncePreviewEl) {
+        oncePreviewEl.textContent = formatOnceCyclePreview(
+          document.getElementById('recurringDueDateInput').value
+        );
+      }
     }
   }
 
-  // Modal 3: Add Fixed or Annual Bill
+  // Modal 3: Add Fixed, One-Time or Annual Bill
   const fixedBillDialog = document.getElementById('fixedBillDialog');
   document.getElementById('recurringRhythmInput')?.addEventListener('change', syncRecurringDialogMode);
   document.getElementById('recurringIntervalDaysInput')?.addEventListener('input', syncRecurringDialogMode);
   document.getElementById('recurringAnchorDateInput')?.addEventListener('change', syncRecurringDialogMode);
+  document.getElementById('recurringDueDateInput')?.addEventListener('change', syncRecurringDialogMode);
 
   document.getElementById('addFixedBillBtn').addEventListener('click', () => {
     document.getElementById('recurringTypeInput').value = 'monthly';
-    document.getElementById('fixedBillDialogTitle').textContent = 'Monatliche Fixkosten hinzufügen';
+    document.getElementById('fixedBillDialogTitle').textContent = 'Posten hinzufügen';
     document.getElementById('recurringDayLabel').textContent = 'Monatstag (z.B. 01., 15. oder Kreditkartenabrechnung)';
     document.getElementById('recurringNameInput').value = '';
     document.getElementById('recurringAmountInput').value = '';
@@ -1955,6 +2008,12 @@ function bindEvents() {
     document.getElementById('recurringRhythmInput').value = 'monthly';
     document.getElementById('recurringIntervalDaysInput').value = '14';
     document.getElementById('recurringAnchorDateInput').value = formatLocalIsoDate(new Date());
+    const dueIn = document.getElementById('recurringDueDateInput');
+    if (dueIn) {
+      const todayKey = getTodayMonthKey();
+      const defaultDate = activeMonthKey === todayKey ? new Date() : getCycleBounds(activeMonthKey).start;
+      dueIn.value = formatLocalIsoDate(defaultDate);
+    }
     syncRecurringDialogMode();
     fixedBillDialog.showModal();
   });
@@ -1982,6 +2041,7 @@ function bindEvents() {
     const dayLabel = document.getElementById('recurringDayInput').value.trim();
     if (!name || !Number.isFinite(amount) || amount <= 0) return;
 
+    let toastMsg = `${name} (${formatEUR(amount)}) gespeichert`;
     if (type === 'annual') {
       state.annualBills.push({
         id: `ann-${Date.now()}`,
@@ -1992,7 +2052,28 @@ function bindEvents() {
       });
     } else {
       const rhythm = document.getElementById('recurringRhythmInput').value;
-      if (rhythm === 'interval') {
+      if (rhythm === 'once') {
+        const dueDate = document.getElementById('recurringDueDateInput').value;
+        const parsedDue = parseGermanOrIsoDate(dueDate);
+        if (!dueDate || !parsedDue || Number.isNaN(parsedDue.getTime())) {
+          showToast('Bitte ein gültiges Fälligkeitsdatum wählen.');
+          return;
+        }
+        state.fixedBills.push({
+          id: `fix-${Date.now()}`,
+          name,
+          amount,
+          dayLabel: formatShortDeDate(parsedDue),
+          recurrence: 'once',
+          dueDate: formatLocalIsoDate(parsedDue)
+        });
+        const targetKey = getCycleKeyForDate(parsedDue);
+        if (targetKey !== activeMonthKey) {
+          toastMsg = `${name} (${formatEUR(amount)}) im Zyklus ${formatMonthLabel(targetKey)} gespeichert`;
+        } else {
+          toastMsg = `${name} (${formatEUR(amount)}) einmalig gespeichert`;
+        }
+      } else if (rhythm === 'interval') {
         const intervalDays = Math.max(1, Math.min(365, Math.round(Number(document.getElementById('recurringIntervalDaysInput').value) || 14)));
         const anchorDate = document.getElementById('recurringAnchorDateInput').value;
         if (!anchorDate || !parseGermanOrIsoDate(anchorDate)) {
@@ -2019,7 +2100,7 @@ function bindEvents() {
     }
     saveState(true);
     fixedBillDialog.close();
-    showToast(`${name} (${formatEUR(amount)}) gespeichert`);
+    showToast(toastMsg);
   });
 
   // Modal 3b: Bestehenden Eintrag bearbeiten (Fixkosten inkl. einmaliger Betrag & Intervall, Jährlich, Ausgabe, Einnahme)
@@ -2041,8 +2122,23 @@ function bindEvents() {
     if (type !== 'fixed') return;
     const rhythm = document.getElementById('editRhythmInput').value;
     const isInterval = rhythm === 'interval';
-    document.getElementById('editDayGroup').hidden = isInterval;
+    const isOnce = rhythm === 'once';
+    document.getElementById('editScopeGroup').hidden = isOnce;
+    document.getElementById('editDayGroup').hidden = isInterval || isOnce;
     document.getElementById('editIntervalGroup').hidden = !isInterval;
+    const dateGroup = document.getElementById('editDateGroup');
+    const dateLabel = document.getElementById('editDateLabel');
+    const datePreview = document.getElementById('editDatePreview');
+    dateGroup.hidden = !isOnce;
+    if (isOnce) {
+      if (dateLabel) dateLabel.textContent = 'Fälligkeitsdatum';
+      if (datePreview) {
+        datePreview.hidden = false;
+        datePreview.textContent = formatOnceCyclePreview(document.getElementById('editDateInput').value);
+      }
+    } else if (datePreview) {
+      datePreview.hidden = true;
+    }
     if (isInterval) {
       document.getElementById('editIntervalPreview').textContent = formatIntervalPreview(
         document.getElementById('editIntervalDaysInput').value,
@@ -2054,6 +2150,7 @@ function bindEvents() {
   document.getElementById('editRhythmInput')?.addEventListener('change', syncEditDialogRhythmMode);
   document.getElementById('editIntervalDaysInput')?.addEventListener('input', syncEditDialogRhythmMode);
   document.getElementById('editAnchorDateInput')?.addEventListener('change', syncEditDialogRhythmMode);
+  document.getElementById('editDateInput')?.addEventListener('change', syncEditDialogRhythmMode);
 
   const editEntryDialog = document.getElementById('editEntryDialog');
   const formatInputEur = (val) => formatEUR(val).replace(/\s*€$/, '');
@@ -2078,7 +2175,9 @@ function bindEvents() {
     const intervalDaysIn = document.getElementById('editIntervalDaysInput');
     const anchorDateIn = document.getElementById('editAnchorDateInput');
     const dateGroup = document.getElementById('editDateGroup');
+    const dateLabelEl = document.getElementById('editDateLabel');
     const dateIn = document.getElementById('editDateInput');
+    const datePreview = document.getElementById('editDatePreview');
 
     document.getElementById('editEntryType').value = type;
     document.getElementById('editEntryId').value = id;
@@ -2090,6 +2189,7 @@ function bindEvents() {
     dayGroup.hidden = true;
     intervalGroup.hidden = true;
     dateGroup.hidden = true;
+    if (datePreview) datePreview.hidden = true;
 
     if (type === 'fixed') {
       const bill = state.fixedBills.find((b) => b.id === id);
@@ -2101,7 +2201,7 @@ function bindEvents() {
       const overrideKey = sched ? sched.key : bill.id;
       document.getElementById('editEntrySchedKey').value = overrideKey;
 
-      titleEl.textContent = 'Fixkosten bearbeiten';
+      titleEl.textContent = bill.recurrence === 'once' ? 'Einmalige Ausgabe bearbeiten' : 'Fixkosten bearbeiten';
       nameLabelEl.textContent = 'Bezeichnung';
       nameIn.value = bill.name || '';
       amountIn.value = formatInputEur(currentAmount);
@@ -2123,11 +2223,13 @@ function bindEvents() {
 
       rhythmGroup.hidden = false;
       const isInterval = bill.recurrence === 'interval';
-      rhythmIn.value = isInterval ? 'interval' : 'monthly';
+      const isOnce = bill.recurrence === 'once';
+      rhythmIn.value = isOnce ? 'once' : (isInterval ? 'interval' : 'monthly');
       dayLabelEl.textContent = 'Monatstag (z.B. 01., 15., Kreditkartenabrechnung oder Quartalsdaten)';
-      dayIn.value = isInterval ? '' : (bill.dayLabel || '');
+      dayIn.value = (isInterval || isOnce) ? '' : (bill.dayLabel || '');
       intervalDaysIn.value = String(bill.intervalDays || 14);
       anchorDateIn.value = bill.anchorDate || (sched ? formatLocalIsoDate(sched.nominalDate) : formatLocalIsoDate(new Date()));
+      dateIn.value = bill.dueDate || (sched ? formatLocalIsoDate(sched.nominalDate) : formatLocalIsoDate(new Date()));
       syncEditDialogRhythmMode();
     } else if (type === 'annual') {
       const ann = state.annualBills.find((a) => a.id === id);
@@ -2154,6 +2256,7 @@ function bindEvents() {
       nameIn.value = inc.title || '';
       amountIn.value = formatInputEur(inc.amount);
       dateGroup.hidden = false;
+      if (dateLabelEl) dateLabelEl.textContent = 'Erwartetes Datum';
       dateIn.value = inc.rawDate || '';
     } else {
       return;
@@ -2217,7 +2320,31 @@ function bindEvents() {
       if (!bill) return;
       bill.name = name;
       const rhythm = document.getElementById('editRhythmInput').value;
-      if (rhythm === 'interval') {
+      if (rhythm === 'once') {
+        const dueDate = document.getElementById('editDateInput').value;
+        const parsedDue = parseGermanOrIsoDate(dueDate);
+        if (!dueDate || !parsedDue || Number.isNaN(parsedDue.getTime())) {
+          showToast('Bitte ein gültiges Fälligkeitsdatum wählen.');
+          return;
+        }
+        bill.recurrence = 'once';
+        bill.dueDate = formatLocalIsoDate(parsedDue);
+        bill.dayLabel = formatShortDeDate(parsedDue);
+        bill.amount = amount;
+        delete bill.intervalDays;
+        delete bill.anchorDate;
+        delete monthRec.amountOverrides[schedKey];
+        delete monthRec.amountOverrides[bill.id];
+        saveState(true);
+        editEntryDialog.close();
+        const targetKey = getCycleKeyForDate(parsedDue);
+        showToast(
+          targetKey !== activeMonthKey
+            ? `${name} (${formatEUR(amount)}) in Zyklus ${formatMonthLabel(targetKey)} verschoben`
+            : 'Änderungen gespeichert'
+        );
+        return;
+      } else if (rhythm === 'interval') {
         const intervalDays = Math.max(1, Math.min(365, Math.round(Number(document.getElementById('editIntervalDaysInput').value) || 14)));
         const anchorDate = document.getElementById('editAnchorDateInput').value;
         if (!anchorDate || !parseGermanOrIsoDate(anchorDate)) {
@@ -2228,10 +2355,12 @@ function bindEvents() {
         bill.intervalDays = intervalDays;
         bill.anchorDate = anchorDate;
         bill.dayLabel = `Alle ${intervalDays} Tage`;
+        delete bill.dueDate;
       } else {
         bill.recurrence = 'monthly';
         delete bill.intervalDays;
         delete bill.anchorDate;
+        delete bill.dueDate;
         bill.dayLabel = document.getElementById('editDayInput').value.trim();
       }
       const scope = document.getElementById('editScopeOnce').checked ? 'once' : 'always';
@@ -2521,11 +2650,13 @@ function downloadUpcomingBillsIcs() {
         const dStr = formatIcsDate(sched.effectiveDate);
         const nextDStr = formatIcsDate(addDays(sched.effectiveDate, 1));
         const shiftInfo = sched.shifted ? ' (verschoben wegen Wochenende/Feiertag)' : '';
-        const rhythmInfo = sched.isQuarterly
-          ? ' (Quartalsweise)'
-          : sched.isInterval
-            ? ` (alle ${sched.intervalDays} Tage)`
-            : '';
+        const rhythmInfo = sched.isOnce
+          ? ' (Einmalig)'
+          : sched.isQuarterly
+            ? ' (Quartalsweise)'
+            : sched.isInterval
+              ? ` (alle ${sched.intervalDays} Tage)`
+              : '';
         lines.push(
           'BEGIN:VEVENT',
           `UID:finanzplan-${sched.key}-${cycKey}@sidkioku.github.io`,
