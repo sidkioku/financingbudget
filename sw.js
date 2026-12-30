@@ -1,11 +1,14 @@
-const CACHE_NAME = 'finanzplan-v27';
+const CACHE_NAME = 'finanzplan-v28';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './monetization.js',
   './firebase-config.js',
   './firebase-auth.js',
   './app.js',
+  './impressum.html',
+  './datenschutz.html',
   './manifest.webmanifest',
   './icon.svg',
   './apple-touch-icon.png',

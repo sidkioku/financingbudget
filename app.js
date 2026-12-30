@@ -2753,7 +2753,17 @@ function updateAccountUi(user) {
   }
 }
 
+function showLandingScreen() {
+  document.getElementById('appShell').hidden = true;
+  document.getElementById('onboardingScreen').hidden = true;
+  document.getElementById('authScreen').hidden = true;
+  const landing = document.getElementById('landingScreen');
+  if (landing) landing.hidden = false;
+}
+
 function showAuthScreen({ configured = true, errorMsg = '' } = {}) {
+  const landing = document.getElementById('landingScreen');
+  if (landing) landing.hidden = true;
   document.getElementById('appShell').hidden = true;
   document.getElementById('onboardingScreen').hidden = true;
   document.getElementById('authScreen').hidden = false;
@@ -2766,9 +2776,14 @@ function showAuthScreen({ configured = true, errorMsg = '' } = {}) {
 }
 
 function showAppShell() {
+  const landing = document.getElementById('landingScreen');
+  if (landing) landing.hidden = true;
   document.getElementById('authScreen').hidden = true;
   document.getElementById('onboardingScreen').hidden = true;
   document.getElementById('appShell').hidden = false;
+  if (window.FinanzplanMonetization) {
+    window.FinanzplanMonetization.applyAdState();
+  }
 }
 
 function setOnboardingFeedback(message) {
@@ -3170,6 +3185,189 @@ function bindAuthUI() {
   document.getElementById('toolLogoutTile')?.addEventListener('click', handleLogout);
 }
 
+function renderAffiliates() {
+  const cfg = window.FINANZPLAN_MONETIZATION;
+  if (!cfg || !Array.isArray(cfg.affiliates)) return;
+
+  const landingGrid = document.getElementById('landingAffiliatesGrid');
+  if (landingGrid) {
+    landingGrid.innerHTML = cfg.affiliates
+      .map((item) => {
+        const hasUrl = Boolean(item.url && item.url.trim());
+        const actionHtml = hasUrl
+          ? `<a href="${escapeHtml(item.url)}" class="btn" target="_blank" rel="sponsored noopener noreferrer">${escapeHtml(item.cta)} &rarr;</a>`
+          : `<span class="affiliate-placeholder-tag">Partnerlink folgt</span>`;
+        return `
+          <article class="landing-card affiliate-card">
+            <div class="landing-card-badge">${escapeHtml(item.badge)}</div>
+            <h3>${escapeHtml(item.title)}</h3>
+            <p>${escapeHtml(item.desc)}</p>
+            <div class="affiliate-card-action">${actionHtml}</div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  const dialogList = document.getElementById('dialogAffiliatesList');
+  if (dialogList) {
+    dialogList.innerHTML = cfg.affiliates
+      .map((item) => {
+        const hasUrl = Boolean(item.url && item.url.trim());
+        const actionHtml = hasUrl
+          ? `<a href="${escapeHtml(item.url)}" class="btn btn-primary" target="_blank" rel="sponsored noopener noreferrer">${escapeHtml(item.cta)} &rarr;</a>`
+          : `<span class="affiliate-placeholder-tag">Link in monetization.js eintragen</span>`;
+        return `
+          <div class="code-step">
+            <strong>${escapeHtml(item.badge)}: ${escapeHtml(item.title)}</strong>
+            <p class="dialog-subtitle" style="margin-block: 0.25rem 0.55rem;">${escapeHtml(item.desc)}</p>
+            ${actionHtml}
+          </div>
+        `;
+      })
+      .join('');
+  }
+}
+
+function bindLandingAndMonetizationUI() {
+  const cfg = window.FINANZPLAN_MONETIZATION;
+  const mon = window.FinanzplanMonetization;
+
+  renderAffiliates();
+
+  // Dynamic Pro prices
+  if (cfg && cfg.pro) {
+    ['landingProMonthlyPrice', 'proDialogMonthlyPrice'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = cfg.pro.monthlyPrice;
+    });
+    ['landingProYearlyPrice', 'proDialogYearlyPrice'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = cfg.pro.yearlyPrice;
+    });
+  }
+
+  // Landing -> Auth buttons
+  document.querySelectorAll('[data-open-auth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-open-auth') || 'login';
+      const cloud = window.FinanzplanCloud;
+      showAuthScreen({ configured: cloud ? cloud.isConfigured() : false });
+      switchAuthTab(mode === 'register' ? 'register' : 'login');
+    });
+  });
+
+  document.getElementById('backToLandingBtn')?.addEventListener('click', () => {
+    showLandingScreen();
+  });
+
+  // Cookie Banner & Dialog
+  const cookieBanner = document.getElementById('cookieBanner');
+  const cookieDialog = document.getElementById('cookieDialog');
+  const adsCheckbox = document.getElementById('consentAdsCheckbox');
+  const analyticsCheckbox = document.getElementById('consentAnalyticsCheckbox');
+
+  const openCookieSettings = () => {
+    const toolsDialog = document.getElementById('toolsDialog');
+    if (toolsDialog?.open) toolsDialog.close();
+    const current = mon?.getConsent() || { ads: false, analytics: false };
+    if (adsCheckbox) adsCheckbox.checked = Boolean(current.ads);
+    if (analyticsCheckbox) analyticsCheckbox.checked = Boolean(current.analytics);
+    cookieDialog?.showModal();
+  };
+
+  const applyConsentChoice = (ads, analytics) => {
+    mon?.saveConsent({ ads, analytics });
+    if (cookieBanner) cookieBanner.hidden = true;
+    if (cookieDialog?.open) cookieDialog.close();
+  };
+
+  if (mon && mon.getConsent() === null && cookieBanner) {
+    cookieBanner.hidden = false;
+  }
+
+  document.getElementById('cookieBannerRejectBtn')?.addEventListener('click', () => {
+    applyConsentChoice(false, false);
+    showToast('Nur technisch notwendige Speicherung aktiv.');
+  });
+  document.getElementById('cookieBannerAcceptBtn')?.addEventListener('click', () => {
+    applyConsentChoice(true, true);
+    showToast('Cookie-Einstellungen gespeichert.');
+  });
+  document.getElementById('cookieBannerSettingsBtn')?.addEventListener('click', openCookieSettings);
+  document.querySelectorAll('[data-open-cookie-settings]').forEach((btn) => {
+    btn.addEventListener('click', openCookieSettings);
+  });
+  document.getElementById('toolCookieTile')?.addEventListener('click', openCookieSettings);
+  document.getElementById('closeCookieDialogBtn')?.addEventListener('click', () => cookieDialog?.close());
+  document.getElementById('cookieRejectAllBtn')?.addEventListener('click', () => applyConsentChoice(false, false));
+  document.getElementById('cookieAcceptAllBtn')?.addEventListener('click', () => applyConsentChoice(true, true));
+  document.getElementById('cookieSaveBtn')?.addEventListener('click', () => {
+    applyConsentChoice(Boolean(adsCheckbox?.checked), Boolean(analyticsCheckbox?.checked));
+    showToast('Auswahl gespeichert.');
+  });
+
+  // Pro Dialog (Werbefrei)
+  const proDialog = document.getElementById('proDialog');
+  const proDemoBtn = document.getElementById('proDemoToggleBtn');
+  const updateProDemoBtnLabel = () => {
+    if (!proDemoBtn || !mon) return;
+    proDemoBtn.textContent = mon.isProActive()
+      ? 'Vorschau: Pro-Status deaktivieren'
+      : 'Vorschau: Pro-Status lokal testen';
+  };
+  const openProDialog = () => {
+    const toolsDialog = document.getElementById('toolsDialog');
+    if (toolsDialog?.open) toolsDialog.close();
+    updateProDemoBtnLabel();
+    const hint = document.getElementById('proSetupHint');
+    if (hint && cfg?.pro?.checkoutUrlMonthly && cfg?.pro?.checkoutUrlYearly) {
+      hint.hidden = true;
+    }
+    proDialog?.showModal();
+  };
+
+  document.querySelectorAll('[data-open-pro]').forEach((btn) => btn.addEventListener('click', openProDialog));
+  document.getElementById('toolProTile')?.addEventListener('click', openProDialog);
+  document.getElementById('closeProDialogBtn')?.addEventListener('click', () => proDialog?.close());
+  document.getElementById('proCloseBtn')?.addEventListener('click', () => proDialog?.close());
+
+  document.getElementById('proCheckoutMonthlyBtn')?.addEventListener('click', () => {
+    const url = cfg?.pro?.checkoutUrlMonthly;
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      showToast('Bitte zuerst checkoutUrlMonthly in monetization.js eintragen.');
+    }
+  });
+  document.getElementById('proCheckoutYearlyBtn')?.addEventListener('click', () => {
+    const url = cfg?.pro?.checkoutUrlYearly;
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      showToast('Bitte zuerst checkoutUrlYearly in monetization.js eintragen.');
+    }
+  });
+
+  proDemoBtn?.addEventListener('click', () => {
+    if (!cfg?.pro?.storageKey || !mon) return;
+    const nextActive = !mon.isProActive();
+    localStorage.setItem(cfg.pro.storageKey, JSON.stringify({ active: nextActive }));
+    mon.applyAdState();
+    updateProDemoBtnLabel();
+    showToast(nextActive ? '✓ Pro-Vorschau aktiv: Werbung ausgeblendet.' : 'Pro-Vorschau beendet: Free-Ansicht aktiv.');
+  });
+
+  // Partners Dialog (Option B Affiliate)
+  const partnersDialog = document.getElementById('partnersDialog');
+  document.getElementById('toolPartnersTile')?.addEventListener('click', () => {
+    const toolsDialog = document.getElementById('toolsDialog');
+    if (toolsDialog?.open) toolsDialog.close();
+    partnersDialog?.showModal();
+  });
+  document.getElementById('closePartnersDialogBtn')?.addEventListener('click', () => partnersDialog?.close());
+}
+
 function waitForFinanzplanCloud() {
   if (window.FinanzplanCloud) return Promise.resolve(window.FinanzplanCloud);
   return new Promise((resolve) => {
@@ -3182,6 +3380,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupModernDialogs();
   bindEvents();
   bindAuthUI();
+  bindLandingAndMonetizationUI();
 
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -3191,7 +3390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const initStatus = await cloud.ready;
 
   if (!initStatus.configured) {
-    showAuthScreen({ configured: false });
+    showLandingScreen();
     return;
   }
 
@@ -3206,8 +3405,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       appBootedForUid = null;
       currentUser = null;
-      showAuthScreen({ configured: true });
+      showLandingScreen();
     }
   });
 });
+
 

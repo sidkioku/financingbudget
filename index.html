@@ -23,9 +23,205 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Öffentliche Startseite (sichtbar vor Anmeldung – erklärt das Drei-Konten-Prinzip, Affiliate-Empfehlungen & Pro) -->
+  <section id="landingScreen" class="landing-page" aria-label="Über Finanzplan">
+    <header class="landing-header">
+      <div class="landing-container landing-header-inner">
+        <a href="./" class="landing-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="4.2" rx="1.2" fill="currentColor"/>
+              <rect x="3" y="10" width="12.5" height="4.2" rx="1.2" fill="currentColor" opacity="0.72"/>
+              <rect x="3" y="16" width="7" height="4.2" rx="1.2" fill="#f5b942"/>
+            </svg>
+          </span>
+          <span class="landing-brand-name">Finanzplan</span>
+        </a>
+        <nav class="landing-nav" aria-label="Startseiten-Navigation">
+          <a href="#prinzip" class="landing-nav-link">Drei-Konten-Prinzip</a>
+          <a href="#funktionen" class="landing-nav-link">Funktionen</a>
+          <a href="#preise" class="landing-nav-link">Preise</a>
+          <button type="button" class="btn btn-ghost" data-open-auth="login">Anmelden</button>
+          <button type="button" class="btn btn-primary" data-open-auth="register">Kostenlos starten</button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="landing-hero">
+        <div class="landing-container landing-hero-inner">
+          <div class="landing-kicker">Kostenlose Budget-PWA &middot; Ohne Excel-Chaos</div>
+          <h1 class="landing-hero-title">Deine Finanzen klar aufgeteilt nach dem Drei-Konten-Prinzip</h1>
+          <p class="landing-hero-lead">
+            Finanzplan trennt dein Gehalt automatisch in <strong>Fixkosten</strong>,
+            <strong>freies Monatsbudget</strong> und <strong>Spar-Überschuss</strong> &ndash;
+            im echten Zahlungszyklus vom 20. bis zum 20., auf Handy und Desktop synchronisiert.
+          </p>
+          <div class="landing-hero-actions">
+            <button type="button" class="btn btn-primary landing-cta" data-open-auth="register">Kostenlos Konto erstellen</button>
+            <button type="button" class="btn landing-cta" data-open-auth="login">Ich habe schon ein Konto</button>
+          </div>
+          <p class="landing-hero-note">
+            In 1 Minute eingerichtet &middot; Sicher gespeichert pro Konto in der EU-Cloud (Firestore) &middot; Optional werbefrei mit Pro
+          </p>
+        </div>
+      </section>
+
+      <!-- Das Drei-Konten-Prinzip -->
+      <section id="prinzip" class="landing-section">
+        <div class="landing-container">
+          <h2 class="landing-section-title">So funktioniert das Drei-Konten-Prinzip</h2>
+          <p class="landing-section-lead">
+            Statt alles von einem Konto auszugeben, bekommt jeder Euro eine feste Aufgabe.
+            So weißt du jederzeit auf einen Blick, was du wirklich ausgeben darfst.
+          </p>
+
+          <div class="landing-grid-3">
+            <article class="landing-card">
+              <div class="landing-card-badge"><span class="acc-swatch acc-swatch-petrol"></span> Konto 1</div>
+              <h3>Gehaltskonto (Fixkosten)</h3>
+              <p>
+                Hier geht dein Gehalt ein und alle festen Abbuchungen (Miete, Strom, Internet,
+                Abos) gehen ab. Die App berechnet automatisch deine <strong>Jahres-Rücklage (&divide; 12)</strong>
+                und verschiebt Wochenend-Termine auf den nächsten Werktag.
+              </p>
+            </article>
+
+            <article class="landing-card">
+              <div class="landing-card-badge"><span class="acc-swatch acc-swatch-emerald"></span> Konto 2</div>
+              <h3>Ausgabenkonto (Alltag)</h3>
+              <p>
+                Ein festes Monatsbudget (z.&nbsp;B. 500&nbsp;&euro;) für Einkäufe, Restaurantbesuche
+                und Freizeit. Trage Ausgaben in einer Zeile ein &ndash; oder lass sie vollautomatisch
+                per <strong>Apple Pay Kurzbefehl</strong> buchen.
+              </p>
+            </article>
+
+            <article class="landing-card">
+              <div class="landing-card-badge"><span class="acc-swatch acc-swatch-brass"></span> Konto 3</div>
+              <h3>Sparkonto / Depot</h3>
+              <p>
+                Alles, was nach Fixkosten, Rücklagen und Monatsbudget übrig bleibt, ist dein
+                echter Überschuss. Diesen Betrag kannst du beruhigt auf dein Tagesgeldkonto
+                oder in deinen ETF-Sparplan überweisen.
+              </p>
+            </article>
+          </div>
+
+          <div class="landing-example" aria-label="Rechenbeispiel für 2.500 Euro Nettogehalt">
+            <div class="landing-example-head">
+              <strong>Beispielrechnung (2.500,00&nbsp;&euro; Nettogehalt)</strong>
+              <span>Automatisch berechnet ab Tag 1</span>
+            </div>
+            <div class="allocation-bar landing-alloc-bar" aria-hidden="true">
+              <span class="alloc-seg alloc-fixed" style="width: 56%;"></span>
+              <span class="alloc-seg alloc-budget" style="width: 20%;"></span>
+              <span class="alloc-seg alloc-scalable" style="width: 24%;"></span>
+            </div>
+            <div class="landing-example-legend">
+              <span><span class="acc-swatch acc-swatch-petrol"></span> 1.400&nbsp;&euro; Fixkosten &amp; Rücklagen</span>
+              <span><span class="acc-swatch acc-swatch-emerald"></span> 500&nbsp;&euro; Ausgabenbudget</span>
+              <span><span class="acc-swatch acc-swatch-brass"></span> 600&nbsp;&euro; Sparen / Depot</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Funktionen -->
+      <section id="funktionen" class="landing-section landing-section-alt">
+        <div class="landing-container">
+          <h2 class="landing-section-title">Entwickelt für den Alltag &ndash; ohne Ballast</h2>
+          <div class="landing-grid-2">
+            <div class="landing-feature">
+              <h3>Werktags-Logik &amp; flexible Rhythmen</h3>
+              <p>Monatlich, quartalsweise (z.&nbsp;B. Rundfunkbeitrag), alle 14 Tage oder einmalige Sonderausgaben außerhalb des Monatsbudgets.</p>
+            </div>
+            <div class="landing-feature">
+              <h3>Jahres-Rücklage automatisch (&divide; 12)</h3>
+              <p>Haftpflicht, Hausrat oder Jahresabos werden automatisch gezwölftelt, damit dich keine Jahresrechnung mehr überrascht.</p>
+            </div>
+            <div class="landing-feature">
+              <h3>Konto-Abgleich in 5 Sekunden</h3>
+              <p>Nach dem Urlaub kurz den echten Kontostand eingeben &ndash; die Differenz wird als Sammelbuchung ausgeglichen.</p>
+            </div>
+            <div class="landing-feature">
+              <h3>Apple Pay, Kalender (.ics) &amp; Cloud-Sync</h3>
+              <p>Installierbar als App auf iOS, Android &amp; Desktop. Daten bleiben getrennt pro Nutzerkonto gespeichert.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Option B: Partner-Empfehlungen (Affiliate-Links) -->
+      <section id="empfehlungen" class="landing-section">
+        <div class="landing-container">
+          <h2 class="landing-section-title">Passende Konten für dein Drei-Konten-System</h2>
+          <p class="landing-section-lead">
+            Du brauchst noch getrennte Konten für Gehalt, Alltag und Sparen?
+            Hier findest du kuratierte Vergleiche. <small class="affiliate-disclosure">(*Werbe-/Affiliate-Links: Bei Abschluss erhalten wir ggf. eine Provision ohne Mehrkosten für dich.)</small>
+          </p>
+          <div id="landingAffiliatesGrid" class="landing-grid-3"></div>
+        </div>
+      </section>
+
+      <!-- Preise: Free vs Pro (Werbefrei) -->
+      <section id="preise" class="landing-section landing-section-alt">
+        <div class="landing-container">
+          <h2 class="landing-section-title">Fair &amp; transparent</h2>
+          <p class="landing-section-lead">
+            Alle Kernfunktionen bleiben dauerhaft kostenlos. Mit dem günstigen Pro-Tarif schaltest du Werbung komplett ab.
+          </p>
+          <div class="pricing-grid">
+            <article class="pricing-card">
+              <div class="pricing-name">Free</div>
+              <div class="pricing-price">0&nbsp;&euro; <span>/ Monat</span></div>
+              <ul class="pricing-list">
+                <li>Komplettes Drei-Konten-Buch</li>
+                <li>Fixkosten, Jahres-Rücklage &amp; Werktags-Logik</li>
+                <li>Cloud-Sync zwischen Handy &amp; Desktop</li>
+                <li>Kalender-Export (.ics) &amp; JSON-Backup</li>
+                <li>Finanziert durch dezente Werbung (nur nach Opt-in)</li>
+              </ul>
+              <button type="button" class="btn landing-pricing-btn" data-open-auth="register">Kostenlos starten</button>
+            </article>
+
+            <article class="pricing-card pricing-card-pro">
+              <div class="pricing-badge">Empfohlen</div>
+              <div class="pricing-name">Pro &ndash; Werbefrei</div>
+              <div class="pricing-price"><span id="landingProMonthlyPrice">1,99&nbsp;&euro;</span> <span>/ Monat</span></div>
+              <p class="pricing-alt">oder <strong id="landingProYearlyPrice">14,99&nbsp;&euro;</strong> / Jahr (über 35&nbsp;% sparen)</p>
+              <ul class="pricing-list">
+                <li><strong>Alle Free-Funktionen inklusive</strong></li>
+                <li><strong>100&nbsp;% werbefrei</strong> auf allen Geräten</li>
+                <li>Keine Werbe-Scripts, maximale Ruhe</li>
+                <li>Unterstützt die Weiterentwicklung</li>
+                <li>Jederzeit monatlich kündbar</li>
+              </ul>
+              <button type="button" class="btn btn-primary landing-pricing-btn" data-open-pro>Pro kennenlernen</button>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing-footer">
+      <div class="landing-container landing-footer-inner">
+        <span>&copy; 2026 Finanzplan &ndash; Keine Finanzberatung</span>
+        <div class="landing-footer-links">
+          <a href="impressum.html">Impressum</a>
+          <a href="datenschutz.html">Datenschutz</a>
+          <button type="button" class="text-btn" data-open-cookie-settings>Cookie-Einstellungen</button>
+          <button type="button" class="text-btn" data-open-auth="login">Anmelden</button>
+        </div>
+      </div>
+    </footer>
+  </section>
+
   <!-- Auth Gate (Login / Registrierung) -->
-  <section id="authScreen" class="auth-screen" aria-label="Anmeldung und Registrierung">
+  <section id="authScreen" class="auth-screen" aria-label="Anmeldung und Registrierung" hidden>
     <div class="auth-card">
+      <button type="button" id="backToLandingBtn" class="text-btn auth-back">&larr; Zur Startseite</button>
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -436,6 +632,13 @@
         </div>
       </section>
     </div>
+        <!-- Dezenter Werbeplatz (nur im Free-Tarif sichtbar; wird durch Pro deaktiviert) -->
+        <aside id="appAdSlot" class="app-ad-slot" aria-label="Werbung" hidden>
+          <div class="app-ad-placeholder">
+            <span>Werbeplatz (AdSense wird nach Freigabe &amp; Einwilligung geladen)</span>
+            <button type="button" class="text-btn text-btn-strong" data-open-pro>Werbefrei mit Pro</button>
+          </div>
+        </aside>
       </div>
     </main>
 
@@ -514,6 +717,30 @@
         <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
       </button>
 
+      <button type="button" class="tool-row" id="toolProTile">
+        <div>
+          <div class="tool-title">Pro &ndash; Werbefrei <span id="proStatusBadge" class="pro-inline-badge" hidden>Aktiv</span></div>
+          <div class="tool-desc">Werbung für 1,99&nbsp;&euro;/Monat (oder 14,99&nbsp;&euro;/Jahr) deaktivieren</div>
+        </div>
+        <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
+      </button>
+
+      <button type="button" class="tool-row" id="toolPartnersTile">
+        <div>
+          <div class="tool-title">Konto- &amp; Tarif-Empfehlungen*</div>
+          <div class="tool-desc">Partnervergleiche für Girokonto, Ausgabenkonto &amp; Depot (*Werbung)</div>
+        </div>
+        <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
+      </button>
+
+      <button type="button" class="tool-row" id="toolCookieTile">
+        <div>
+          <div class="tool-title">Cookie-Einstellungen</div>
+          <div class="tool-desc">Datenschutz &amp; Werbe-Einwilligung jederzeit anpassen</div>
+        </div>
+        <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
+      </button>
+
       <button type="button" class="tool-row tool-row-danger" id="toolLogoutTile">
         <div>
           <div class="tool-title">Abmelden</div>
@@ -521,6 +748,12 @@
         </div>
         <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
       </button>
+
+      <div class="tools-legal-links">
+        <a href="impressum.html">Impressum</a>
+        <span>&middot;</span>
+        <a href="datenschutz.html">Datenschutz</a>
+      </div>
     </div>
   </dialog>
 
@@ -892,8 +1125,113 @@
     </div>
   </dialog>
 
+  <!-- MODAL 7: Cookie-Einstellungen (DSGVO) -->
+  <dialog id="cookieDialog" closedby="any" aria-labelledby="cookieDialogTitle">
+    <div class="dialog-header">
+      <h2 id="cookieDialogTitle" class="dialog-title">Cookie-Einstellungen</h2>
+      <button type="button" class="btn btn-ghost" id="closeCookieDialogBtn" aria-label="Schließen">&times;</button>
+    </div>
+    <p class="dialog-subtitle">
+      Du entscheidest, welche optionalen Dienste geladen werden dürfen. Mehr Infos findest du in der <a href="datenschutz.html">Datenschutzerklärung</a>.
+    </p>
+    <div class="form-stack">
+      <label class="consent-row">
+        <div>
+          <strong>Technisch notwendig</strong>
+          <div class="tool-desc">Anmeldung, Cloud-Sync und Offline-Cache (immer aktiv).</div>
+        </div>
+        <input type="checkbox" checked disabled>
+      </label>
+
+      <label class="consent-row">
+        <div>
+          <strong>Werbung (Google AdSense)</strong>
+          <div class="tool-desc">Ermöglicht dezente Anzeigen im kostenlosen Tarif. Im Pro-Tarif immer aus.</div>
+        </div>
+        <input type="checkbox" id="consentAdsCheckbox">
+      </label>
+
+      <label class="consent-row">
+        <div>
+          <strong>Statistik &amp; Verbesserung</strong>
+          <div class="tool-desc">Optionale anonyme Nutzungsstatistik (aktuell nicht aktiv).</div>
+        </div>
+        <input type="checkbox" id="consentAnalyticsCheckbox">
+      </label>
+    </div>
+    <div class="dialog-actions dialog-actions-split">
+      <button type="button" id="cookieRejectAllBtn" class="btn">Nur Notwendige</button>
+      <div style="display: flex; gap: 0.5rem;">
+        <button type="button" id="cookieSaveBtn" class="btn">Auswahl speichern</button>
+        <button type="button" id="cookieAcceptAllBtn" class="btn btn-primary">Alle akzeptieren</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 8: Pro – Werbefrei -->
+  <dialog id="proDialog" closedby="any" aria-labelledby="proDialogTitle">
+    <div class="dialog-header">
+      <h2 id="proDialogTitle" class="dialog-title">Pro &ndash; Werbefrei</h2>
+      <button type="button" class="btn btn-ghost" id="closeProDialogBtn" aria-label="Schließen">&times;</button>
+    </div>
+    <p class="dialog-subtitle">
+      Schalte alle Werbeanzeigen auf allen Geräten ab und unterstütze die Weiterentwicklung von Finanzplan.
+    </p>
+    <div class="pro-options-grid">
+      <div class="pro-option-card">
+        <div class="pro-option-name">Monatlich</div>
+        <div class="pro-option-price" id="proDialogMonthlyPrice">1,99&nbsp;&euro;</div>
+        <div class="tool-desc">Jederzeit kündbar</div>
+        <button type="button" id="proCheckoutMonthlyBtn" class="btn btn-primary" style="width: 100%; margin-block-start: 0.6rem;">Monatlich wählen</button>
+      </div>
+      <div class="pro-option-card pro-option-card-best">
+        <div class="pro-option-name">Jährlich</div>
+        <div class="pro-option-price" id="proDialogYearlyPrice">14,99&nbsp;&euro;</div>
+        <div class="tool-desc">Über 35&nbsp;% günstiger</div>
+        <button type="button" id="proCheckoutYearlyBtn" class="btn btn-primary" style="width: 100%; margin-block-start: 0.6rem;">Jährlich wählen</button>
+      </div>
+    </div>
+    <p id="proSetupHint" class="dialog-subtitle" style="margin-block-start: 0.75rem;">
+      Hinweis: Trage deine Zahlungslinks (z.&nbsp;B. Stripe Payment Links) in <code>monetization.js</code> ein, um den Checkout live zu schalten.
+    </p>
+    <div class="dialog-actions dialog-actions-split">
+      <button type="button" id="proDemoToggleBtn" class="text-btn">Vorschau: Pro-Status lokal testen</button>
+      <button type="button" id="proCloseBtn" class="btn">Schließen</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 9: Partner-Empfehlungen (Option B Affiliate) -->
+  <dialog id="partnersDialog" closedby="any" aria-labelledby="partnersDialogTitle">
+    <div class="dialog-header">
+      <h2 id="partnersDialogTitle" class="dialog-title">Konto- &amp; Tarif-Empfehlungen*</h2>
+      <button type="button" class="btn btn-ghost" id="closePartnersDialogBtn" aria-label="Schließen">&times;</button>
+    </div>
+    <p class="dialog-subtitle">
+      *Werbung / Affiliate-Links: Bei Abschluss über einen Partnerlink erhalten wir ggf. eine Provision ohne Mehrkosten für dich.
+    </p>
+    <div id="dialogAffiliatesList" class="form-stack"></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn">Schließen</button>
+    </form>
+  </dialog>
+
+  <!-- DSGVO Cookie-Consent-Banner -->
+  <div id="cookieBanner" class="cookie-banner" role="region" aria-label="Cookie-Hinweis" hidden>
+    <div class="cookie-banner-text">
+      <strong>Datenschutz &amp; Cookies:</strong>
+      Wir nutzen technisch notwendige Speicherung für Anmeldung &amp; Cloud-Sync. Optionale Dienste (z.&nbsp;B. Google AdSense für den kostenlosen Tarif) werden erst mit deiner Einwilligung geladen.
+      <a href="datenschutz.html">Datenschutz</a> &middot; <a href="impressum.html">Impressum</a>
+    </div>
+    <div class="cookie-banner-actions">
+      <button type="button" id="cookieBannerRejectBtn" class="btn">Nur Notwendige</button>
+      <button type="button" id="cookieBannerSettingsBtn" class="btn">Einstellungen</button>
+      <button type="button" id="cookieBannerAcceptBtn" class="btn btn-primary">Alle akzeptieren</button>
+    </div>
+  </div>
+
   <div id="toastBanner" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="monetization.js" defer></script>
   <script type="module" src="firebase-auth.js"></script>
   <script src="app.js" defer></script>
 </body>

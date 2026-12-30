@@ -1729,4 +1729,603 @@ dialog {
   }
 }
 
+/* =========================================================
+   PUBLIC LANDING PAGE (OPTION A / SEO / ADSENSE)
+   ========================================================= */
+.landing-page[hidden],
+.cookie-banner[hidden],
+.app-ad-slot[hidden],
+.pro-inline-badge[hidden] {
+  display: none !important;
+}
+
+.landing-page {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.landing-container {
+  width: min(100% - 2rem, 1020px);
+  margin-inline: auto;
+}
+
+.landing-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-block-size: 62px;
+}
+
+.landing-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.landing-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.landing-nav-link {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 500;
+  padding: 0.25rem 0.4rem;
+}
+
+.landing-nav-link:hover {
+  color: var(--text-primary);
+}
+
+.landing-hero {
+  padding-block: clamp(2.8rem, 7vw, 4.8rem);
+  background:
+    radial-gradient(circle at top right, var(--accent-soft), transparent 48%),
+    var(--bg-canvas);
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-hero-inner {
+  max-width: 740px;
+}
+
+.landing-kicker {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  margin-block-end: 1rem;
+}
+
+.landing-hero-title {
+  margin: 0;
+  font-size: clamp(1.85rem, 4.6vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.landing-hero-lead {
+  margin: 1rem 0 0;
+  font-size: clamp(1rem, 2vw, 1.12rem);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.landing-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block-start: 1.5rem;
+}
+
+.landing-cta {
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.landing-hero-note {
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-faint);
+}
+
+.landing-section {
+  padding-block: clamp(2.4rem, 5vw, 3.6rem);
+}
+
+.landing-section-alt {
+  background: var(--bg-surface);
+  border-block: 1px solid var(--border);
+}
+
+.landing-section-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.8vw, 1.75rem);
+  letter-spacing: -0.02em;
+}
+
+.landing-section-lead {
+  margin: 0.45rem 0 1.65rem;
+  max-width: 68ch;
+  color: var(--text-muted);
+  font-size: 0.96rem;
+}
+
+.affiliate-disclosure {
+  color: var(--text-faint);
+  font-size: 0.82rem;
+}
+
+.landing-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.landing-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-start: 1.4rem;
+}
+
+.landing-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.landing-card h3 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.landing-card p {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.landing-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.affiliate-card-action {
+  margin-block-start: auto;
+  padding-block-start: 0.65rem;
+}
+
+.affiliate-placeholder-tag {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-ctrl);
+  padding: 0.32rem 0.65rem;
+}
+
+.landing-example {
+  margin-block-start: 1.4rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 1rem 1.15rem;
+}
+
+.landing-example-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  margin-block-end: 0.65rem;
+}
+
+.landing-example-head span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.landing-alloc-bar {
+  block-size: 10px;
+  border-radius: 999px;
+}
+
+.landing-example-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  margin-block-start: 0.65rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.landing-example-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.landing-feature {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg-canvas);
+}
+
+.landing-feature h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.98rem;
+}
+
+.landing-feature p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.48;
+}
+
+/* Pricing */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 760px;
+}
+
+.pricing-card {
+  position: relative;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pricing-card-pro {
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px rgba(13, 107, 99, 0.1);
+}
+
+.pricing-badge {
+  position: absolute;
+  inset-block-start: 0.9rem;
+  inset-inline-end: 0.9rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.pricing-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.pricing-price {
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pricing-price span {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.pricing-alt {
+  margin: -0.25rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.pricing-list {
+  margin: 0.45rem 0 0.85rem;
+  padding-inline-start: 1.15rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.landing-pricing-btn {
+  margin-block-start: auto;
+  justify-content: center;
+  min-block-size: 42px;
+  font-weight: 600;
+}
+
+.landing-footer {
+  margin-block-start: auto;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  padding-block: 1.25rem;
+}
+
+.landing-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.landing-footer-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.landing-footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.landing-footer-links a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.auth-back {
+  align-self: flex-start;
+  font-size: 0.82rem;
+  margin-block-end: -0.35rem;
+}
+
+/* =========================================================
+   APP AD SLOT, PRO DIALOG, CONSENT BANNER & LEGAL PAGES
+   ========================================================= */
+.app-ad-slot {
+  margin-block-start: 1.25rem;
+}
+
+.app-ad-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-panel);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.pro-inline-badge {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: var(--accent);
+  color: var(--accent-text);
+  vertical-align: middle;
+}
+
+.tools-legal-links {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  padding-block-start: 0.65rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.tools-legal-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.tools-legal-links a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.consent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.72rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctrl);
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+
+.pro-options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-block-start: 0.5rem;
+}
+
+.pro-option-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: 1rem;
+  background: var(--bg-subtle);
+}
+
+.pro-option-card-best {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pro-option-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pro-option-price {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-block: 0.15rem;
+}
+
+.cookie-banner {
+  position: fixed;
+  inset-inline: 1rem;
+  inset-block-end: 1rem;
+  z-index: 60;
+  max-width: 960px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 0.9rem 1.05rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 12px 32px rgba(16, 27, 25, 0.16);
+}
+
+.cookie-banner-text {
+  flex: 1 1 320px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.cookie-banner-text a {
+  color: var(--accent);
+}
+
+.cookie-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* Legal pages (impressum.html / datenschutz.html) */
+.legal-page {
+  min-block-size: 100dvh;
+  padding: clamp(1.25rem, 4vw, 2.5rem) 1rem;
+  background: var(--bg-canvas);
+}
+
+.legal-card {
+  max-width: 780px;
+  margin-inline: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  line-height: 1.6;
+}
+
+.legal-back {
+  display: inline-block;
+  text-decoration: none;
+  margin-block-end: 0.75rem;
+}
+
+.legal-card h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.legal-card h2 {
+  margin: 1.5rem 0 0.4rem;
+  font-size: 1.08rem;
+}
+
+.legal-card p,
+.legal-card li {
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.legal-card a {
+  color: var(--accent);
+}
+
+.legal-note {
+  padding: 0.72rem 0.9rem;
+  border-radius: var(--radius-ctrl);
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary) !important;
+  font-size: 0.86rem !important;
+}
+
+.legal-footer {
+  margin-block-start: 2rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 760px) {
+  .landing-nav-link {
+    display: none;
+  }
+
+  .landing-grid-3,
+  .landing-grid-2,
+  .pricing-grid,
+  .pro-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 
