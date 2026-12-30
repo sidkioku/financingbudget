@@ -429,6 +429,14 @@
           <span class="nav-label">Ausgabenkonto</span>
           <span class="nav-pill" data-variable-count></span>
         </button>
+
+        <button type="button" class="nav-item" data-target-view="view-plan">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+            <polyline points="16 7 22 7 22 13"/>
+          </svg>
+          <span class="nav-label">Prognose</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -639,6 +647,110 @@
             <button type="button" class="text-btn text-btn-strong" data-open-pro>Werbefrei mit Pro</button>
           </div>
         </aside>
+
+    <!-- TAB 3: PROGNOSE / FINANZPLANUNG -->
+    <div id="view-plan" class="spa-view inactive" aria-hidden="true" inert="inert" tabindex="-1">
+      <section class="sheet-section" aria-label="Prognose-Kennzahlen">
+        <div class="plan-kpi-grid">
+          <div class="plan-kpi-card">
+            <span class="plan-kpi-label">Monatlicher Überschuss</span>
+            <strong id="planMonthlySurplus" class="plan-kpi-value num">0,00 &euro;</strong>
+            <span id="planSurplusMeta" class="plan-kpi-meta">Basis: Gehalt &minus; Fixkosten &minus; Budget</span>
+          </div>
+
+          <div class="plan-kpi-card">
+            <span class="plan-kpi-label">Ziel erreicht (Basis)</span>
+            <strong id="planGoalDateBase" class="plan-kpi-value">—</strong>
+            <span id="planGoalMetaBase" class="plan-kpi-meta">ohne optionale Einnahmen</span>
+          </div>
+
+          <div class="plan-kpi-card">
+            <span class="plan-kpi-label">Mit optionalen Einnahmen</span>
+            <strong id="planGoalDateOpt" class="plan-kpi-value plan-kpi-brass">—</strong>
+            <span id="planGoalMetaOpt" class="plan-kpi-meta">inkl. offener Rückzahlungen</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sheet-section" aria-labelledby="plan-chart-heading">
+        <div class="sheet-toolbar plan-toolbar">
+          <h2 id="plan-chart-heading" class="sheet-heading">Entwicklung über die nächsten Monate</h2>
+          <div class="toolbar-links">
+            <button type="button" id="editPlanSettingsBtn" class="text-btn">Start &amp; Ziel</button>
+            <button type="button" id="addPlanItemBtn" class="text-btn text-btn-strong">Posten planen</button>
+          </div>
+        </div>
+
+        <div class="sheet-table plan-chart-card">
+          <div class="plan-controls-bar">
+            <div class="plan-legend" aria-label="Legende">
+              <span class="legend-item">
+                <span class="legend-line legend-line-base" aria-hidden="true"></span>
+                Basis
+              </span>
+              <span class="legend-item">
+                <span class="legend-line legend-line-opt" aria-hidden="true"></span>
+                + Optional
+              </span>
+              <span class="legend-item">
+                <span class="legend-line legend-line-goal" aria-hidden="true"></span>
+                <span id="planGoalLegendText">Ziel</span>
+              </span>
+            </div>
+
+            <label class="plan-toggle">
+              <input type="checkbox" id="planPauseScalableToggle">
+              <span>Scalable-Sparplan pausieren</span>
+            </label>
+          </div>
+
+          <div id="planChartTooltip" class="plan-focus-readout" aria-live="polite">
+            <span class="plan-focus-hint">Punkt antippen oder mit Maus überfahren für Monatsdetails</span>
+          </div>
+
+          <div class="plan-chart-wrap">
+            <svg id="planChartSvg" class="plan-chart-svg" viewBox="0 0 760 270" role="img" aria-labelledby="planChartTitle planChartDesc">
+              <title id="planChartTitle">Monatliche Vermögensentwicklung</title>
+              <desc id="planChartDesc">Verlauf des freien Cash-Bestands mit Basis-Szenario, optionalen Einnahmen und Ziellinie.</desc>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <section class="sheet-section" aria-labelledby="plan-items-heading">
+        <div class="sheet-toolbar">
+          <h2 id="plan-items-heading" class="sheet-heading">Geplante Einmalposten</h2>
+          <span id="planItemsSummary" class="row-sub-inline">0 Posten</span>
+        </div>
+
+        <div class="sheet-table">
+          <ul id="planItemsList" class="sheet-list" aria-live="polite"></ul>
+        </div>
+      </section>
+
+      <section class="sheet-section" aria-labelledby="plan-table-heading">
+        <div class="sheet-toolbar">
+          <h2 id="plan-table-heading" class="sheet-heading">Monatsübersicht</h2>
+          <span id="planHorizonHint" class="row-sub-inline"></span>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="plan-table-heading" class="table-wrapper sheet-table plan-table-wrapper">
+          <table class="plan-table">
+            <caption class="sr-only">Prognose des Cash-Bestands pro Zyklus</caption>
+            <thead>
+              <tr>
+                <th scope="col">Zyklus</th>
+                <th scope="col" class="num-col">Überschuss</th>
+                <th scope="col">Geplante Posten</th>
+                <th scope="col" class="num-col">Basis</th>
+                <th scope="col" class="num-col">+ Optional</th>
+              </tr>
+            </thead>
+            <tbody id="planTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
       </div>
     </main>
 
@@ -664,6 +776,16 @@
           </svg>
         </span>
         <span>Ausgabenkonto</span>
+      </button>
+
+      <button type="button" class="bottom-nav-item" data-target-view="view-plan">
+        <span class="bottom-icon-wrap">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+            <polyline points="16 7 22 7 22 13"/>
+          </svg>
+        </span>
+        <span>Prognose</span>
       </button>
 
       <button type="button" class="bottom-nav-item" data-open-tools>
@@ -1228,6 +1350,90 @@
       <button type="button" id="cookieBannerAcceptBtn" class="btn btn-primary">Alle akzeptieren</button>
     </div>
   </div>
+  <!-- MODAL 6: Prognose Start & Ziel -->
+  <dialog id="planSettingsDialog" closedby="any" aria-labelledby="planSettingsDialogTitle">
+    <div class="dialog-header">
+      <h2 id="planSettingsDialogTitle" class="dialog-title">Start &amp; Ziel anpassen</h2>
+    </div>
+    <form id="planSettingsForm" class="form-stack">
+      <div class="field-group">
+        <label for="planStartCashInput">Aktuelles freies Start-Cash (€)</label>
+        <input type="text" inputmode="decimal" id="planStartCashInput" class="input" required placeholder="z.B. 1800,40">
+        <span class="field-hint">Nach Ausgleich offener Minus-Stände &amp; aktueller Fixkosten.</span>
+      </div>
+
+      <div class="field-group">
+        <label for="planTargetAmountInput">Zielbetrag (€)</label>
+        <input type="text" inputmode="decimal" id="planTargetAmountInput" class="input" required placeholder="z.B. 10000">
+      </div>
+
+      <div class="field-group">
+        <label for="planTargetLabelInput">Zielname</label>
+        <input type="text" id="planTargetLabelInput" class="input" maxlength="40" placeholder="z.B. Auto-Ziel">
+      </div>
+
+      <div class="field-group">
+        <label for="planHorizonInput">Zeitraum (Monate)</label>
+        <select id="planHorizonInput" class="input">
+          <option value="6">6 Monate</option>
+          <option value="8">8 Monate</option>
+          <option value="10">10 Monate</option>
+          <option value="12">12 Monate</option>
+        </select>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="cancelPlanSettingsBtn">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 7: Geplanter Einmalposten -->
+  <dialog id="planItemDialog" closedby="any" aria-labelledby="planItemDialogTitle">
+    <div class="dialog-header">
+      <h2 id="planItemDialogTitle" class="dialog-title">Posten planen</h2>
+    </div>
+    <form id="planItemForm" class="form-stack">
+      <input type="hidden" id="planItemIdInput">
+
+      <div class="field-group">
+        <label for="planItemTitleInput">Bezeichnung</label>
+        <input type="text" id="planItemTitleInput" class="input" required maxlength="60" placeholder="z.B. Urlaubsgeld, Schreibtisch, Gold">
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label for="planItemTypeInput">Art</label>
+          <select id="planItemTypeInput" class="input">
+            <option value="expense">Ausgabe (−)</option>
+            <option value="income">Einnahme (+)</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="planItemAmountInput">Betrag (€)</label>
+          <input type="text" inputmode="decimal" id="planItemAmountInput" class="input" required placeholder="z.B. 500">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="planItemMonthInput">Zahlungszyklus (Monat mit dem 20.)</label>
+        <input type="month" id="planItemMonthInput" class="input" required>
+      </div>
+
+      <label class="plan-toggle plan-toggle-dialog">
+        <input type="checkbox" id="planItemOptionalInput">
+        <span>Optional / unsicher (nur in der gestrichelten Linie)</span>
+      </label>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger-ghost" id="deletePlanItemBtn" hidden>Löschen</button>
+        <button type="button" class="btn" id="cancelPlanItemBtn">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toastBanner" class="toast" role="status" aria-live="polite" hidden></div>
 

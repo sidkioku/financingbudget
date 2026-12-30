@@ -323,6 +323,42 @@ function getDaysRemainingInMonth(monthKey) {
   return Math.max(1, Math.round((endMidnight - todayMidnight) / 86400000) + 1);
 }
 
+function createInitialPlan() {
+  return {
+    startCash: 0,
+    targetAmount: 0,
+    targetLabel: 'Sparziel',
+    horizonMonths: 10,
+    pauseScalable: false,
+    items: []
+  };
+}
+
+function normalizePlan(rawPlan) {
+  const defaults = createInitialPlan();
+  if (!rawPlan || typeof rawPlan !== 'object') return defaults;
+  const horizon = Number(rawPlan.horizonMonths);
+  return {
+    startCash: Number.isFinite(Number(rawPlan.startCash)) ? Number(rawPlan.startCash) : defaults.startCash,
+    targetAmount: Number.isFinite(Number(rawPlan.targetAmount)) ? Number(rawPlan.targetAmount) : defaults.targetAmount,
+    targetLabel: typeof rawPlan.targetLabel === 'string' && rawPlan.targetLabel.trim() ? rawPlan.targetLabel.trim() : defaults.targetLabel,
+    horizonMonths: [6, 8, 10, 12].includes(horizon) ? horizon : defaults.horizonMonths,
+    pauseScalable: typeof rawPlan.pauseScalable === 'boolean' ? rawPlan.pauseScalable : defaults.pauseScalable,
+    items: Array.isArray(rawPlan.items)
+      ? rawPlan.items
+          .filter((it) => it && typeof it === 'object' && it.id && it.title && /^\d{4}-\d{2}$/.test(it.monthKey || ''))
+          .map((it) => ({
+            id: String(it.id),
+            title: String(it.title),
+            amount: Math.max(0, Number(it.amount) || 0),
+            type: it.type === 'income' ? 'income' : 'expense',
+            monthKey: it.monthKey,
+            optional: Boolean(it.optional)
+          }))
+      : defaults.items
+  };
+}
+
 function createInitialState() {
   return {
     updatedAt: 0,
@@ -335,7 +371,8 @@ function createInitialState() {
     },
     fixedBills: DEFAULT_FIXED_BILLS.map((item) => ({ ...item })),
     annualBills: DEFAULT_ANNUAL_BILLS.map((item) => ({ ...item })),
-    months: {}
+    months: {},
+    plan: createInitialPlan()
   };
 }
 
@@ -349,7 +386,8 @@ function hydrateState(parsed) {
     settings: { ...base.settings, ...(parsed.settings || {}) },
     fixedBills: Array.isArray(parsed.fixedBills) ? parsed.fixedBills : base.fixedBills,
     annualBills: Array.isArray(parsed.annualBills) ? parsed.annualBills : base.annualBills,
-    months: parsed.months && typeof parsed.months === 'object' ? parsed.months : {}
+    months: parsed.months && typeof parsed.months === 'object' ? parsed.months : {},
+    plan: normalizePlan(parsed.plan)
   });
 }
 
@@ -1274,7 +1312,12 @@ function mergeStates(localState, remoteState) {
     annualBills: (Array.isArray(newer?.annualBills) ? newer.annualBills : DEFAULT_ANNUAL_BILLS).filter(
       (b) => !deletedSet.has(b.id)
     ),
-    months: mergedMonths
+    months: mergedMonths,
+    plan: (() => {
+      const mergedPlan = normalizePlan(newer?.plan || older?.plan);
+      mergedPlan.items = mergedPlan.items.filter((it) => !deletedSet.has(it.id));
+      return mergedPlan;
+    })()
   });
 }
 
@@ -1658,7 +1701,9 @@ function switchToView(viewId) {
   // Update page title & all nav items (desktop sidebar + mobile bottom bar)
   const pageTitleEl = document.getElementById('activePageTitle');
   if (pageTitleEl) {
-    pageTitleEl.textContent = viewId === 'view-budget' ? 'Ausgabenkonto' : 'Gehaltskonto';
+    if (viewId === 'view-budget') pageTitleEl.textContent = 'Ausgabenkonto';
+    else if (viewId === 'view-plan') pageTitleEl.textContent = 'Prognose';
+    else pageTitleEl.textContent = 'Gehaltskonto';
   }
   document.querySelectorAll('[data-target-view]').forEach((btn) => {
     const isActive = btn.getAttribute('data-target-view') === viewId;
@@ -3068,7 +3113,6 @@ async function handleAuthenticatedUser(user) {
     showAppShell();
     renderApp();
   }
-
   await handleIncomingUrlParams();
   if (syncConfig.gistId && syncConfig.gistToken) {
     await pullFromGist({ silent: false });
@@ -3078,6 +3122,523 @@ async function handleAuthenticatedUser(user) {
     startAutoSyncLoop();
   }
   triggerAppNotification({ force: false });
+}
+
+// ============================================================
+// PROGNOSE / FINANZPLANUNG
+// ============================================================
+
+const PLAN_SHORT_MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+let activePlanFocusIndex = null;
+
+function parsePlanDecimal(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  const cleaned = String(raw || '')
+    .replace(/\s+/g, '')
+    .replace(/€/g, '')
+    .replace(/\./g, '')
+    .replace(',', '.');
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function formatPlanMonthShort(monthKey) {
+  const [y, m] = String(monthKey).split('-').map(Number);
+  if (!y || !m) return monthKey;
+  return `${PLAN_SHORT_MONTHS[m - 1]} ${String(y).slice(-2)}`;
+}
+
+function formatPlanPaydayDate(monthKey) {
+  const [y, m] = String(monthKey).split('-').map(Number);
+  const salaryDay = Math.min(28, Math.max(1, Number(state.settings.salaryDay) || 20));
+  if (!y || !m) return monthKey;
+  return `${String(salaryDay).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`;
+}
+
+function getNextCycleMonthKey() {
+  const baseKey = getTodayMonthKey();
+  return shiftMonthKey(baseKey, 1);
+}
+
+function computeRecurringMonthlySurplus(pauseScalable) {
+  const baseSalary = Number(state.settings.baseSalary) || 0;
+  const monthlyBudget = Number.isFinite(Number(state.settings.monthlyBudget))
+    ? Number(state.settings.monthlyBudget)
+    : 500;
+  const annualTotal = state.annualBills.reduce((acc, b) => acc + (Number(b.amount) || 0), 0);
+  const annualMonthlyReserve = annualTotal / 12;
+
+  let fixedMonthly = 0;
+  let scalableMonthly = 0;
+
+  for (const bill of state.fixedBills) {
+    const amt = Number(bill.amount) || 0;
+    const name = String(bill.name || '');
+    const dayLabel = String(bill.dayLabel || '').trim();
+    const rec = bill.recurrence || 'monthly';
+
+    // Exclude one-off bills and undated tuition placeholders so they aren't repeated every month
+    if (rec === 'once') continue;
+    if (!dayLabel && /studiengeb/i.test(name)) continue;
+
+    if (/scalable/i.test(name)) {
+      scalableMonthly += amt;
+      if (pauseScalable) continue;
+    }
+
+    if (rec === 'interval' && Number(bill.intervalDays) > 0) {
+      fixedMonthly += amt * (365.25 / 12 / Number(bill.intervalDays));
+    } else {
+      fixedMonthly += amt;
+    }
+  }
+
+  const surplus = Math.round((baseSalary - fixedMonthly - annualMonthlyReserve - monthlyBudget) * 100) / 100;
+  return {
+    surplus,
+    baseSalary,
+    monthlyBudget,
+    fixedMonthly: Math.round(fixedMonthly * 100) / 100,
+    annualMonthlyReserve: Math.round(annualMonthlyReserve * 100) / 100,
+    scalableMonthly: Math.round(scalableMonthly * 100) / 100
+  };
+}
+
+function computeForecast() {
+  const plan = normalizePlan(state.plan);
+  state.plan = plan;
+  const recurring = computeRecurringMonthlySurplus(plan.pauseScalable);
+  const firstMonthKey = getNextCycleMonthKey();
+  const rows = [];
+
+  let balBase = Number(plan.startCash) || 0;
+  let balOpt = Number(plan.startCash) || 0;
+  let goalBaseRow = null;
+  let goalOptRow = null;
+
+  rows.push({
+    monthKey: null,
+    label: 'Start',
+    fullDate: 'Heute',
+    surplus: 0,
+    events: [],
+    balBase: Math.round(balBase * 100) / 100,
+    balOpt: Math.round(balOpt * 100) / 100
+  });
+
+  for (let i = 0; i < plan.horizonMonths; i += 1) {
+    const mk = shiftMonthKey(firstMonthKey, i);
+    const itemsInMonth = plan.items.filter((it) => it.monthKey === mk);
+
+    let deltaBase = 0;
+    let deltaOpt = 0;
+    for (const it of itemsInMonth) {
+      const signed = it.type === 'income' ? Number(it.amount) : -Number(it.amount);
+      if (it.optional) {
+        deltaOpt += signed;
+      } else {
+        deltaBase += signed;
+        deltaOpt += signed;
+      }
+    }
+
+    balBase = Math.round((balBase + recurring.surplus + deltaBase) * 100) / 100;
+    balOpt = Math.round((balOpt + recurring.surplus + deltaOpt) * 100) / 100;
+
+    const row = {
+      monthKey: mk,
+      label: formatPlanMonthShort(mk),
+      fullDate: formatPlanPaydayDate(mk),
+      surplus: recurring.surplus,
+      events: itemsInMonth,
+      balBase,
+      balOpt
+    };
+    rows.push(row);
+
+    if (!goalBaseRow && plan.targetAmount > 0 && balBase >= plan.targetAmount) {
+      goalBaseRow = row;
+    }
+    if (!goalOptRow && plan.targetAmount > 0 && balOpt >= plan.targetAmount) {
+      goalOptRow = row;
+    }
+  }
+
+  return { plan, recurring, rows, goalBaseRow, goalOptRow };
+}
+
+function updatePlanFocusReadout(rows, idx) {
+  const readout = document.getElementById('planChartTooltip');
+  if (!readout) return;
+  const row = rows[idx];
+  if (!row) {
+    readout.innerHTML = '<span class="plan-focus-hint">Punkt antippen oder mit Maus überfahren für Monatsdetails</span>';
+    return;
+  }
+  const evText = row.events.length
+    ? row.events
+        .map((e) => `${e.type === 'income' ? '+' : '−'}${formatEUR(e.amount)} ${e.title}${e.optional ? ' (opt.)' : ''}`)
+        .join(' · ')
+    : row.monthKey
+      ? 'Keine Sonderposten'
+      : 'Ausgangswert (Start-Cash)';
+
+  readout.innerHTML = `
+    <strong>${escapeHtml(row.fullDate)}</strong>
+    <span class="plan-focus-base">Basis: ${formatEUR(row.balBase)}</span>
+    <span class="plan-focus-opt">+ Optional: ${formatEUR(row.balOpt)}</span>
+    <span class="plan-focus-events">${escapeHtml(evText)}</span>
+  `;
+}
+
+function renderPlanChart(forecast) {
+  const svg = document.getElementById('planChartSvg');
+  if (!svg) return;
+  const { plan, rows } = forecast;
+
+  const W = 760;
+  const H = 270;
+  const padL = 62;
+  const padR = 24;
+  const padT = 22;
+  const padB = 34;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allVals = rows.flatMap((r) => [r.balBase, r.balOpt]);
+  if (plan.targetAmount > 0) allVals.push(plan.targetAmount);
+  allVals.push(0);
+
+  const rawMin = Math.min(...allVals);
+  const rawMax = Math.max(...allVals, 1000);
+  const minVal = rawMin < 0 ? Math.floor(rawMin / 1000) * 1000 : 0;
+  const maxVal = Math.ceil((rawMax * 1.08) / 1000) * 1000;
+  const span = Math.max(1000, maxVal - minVal);
+
+  const xAt = (i) => padL + (rows.length > 1 ? (i / (rows.length - 1)) * plotW : 0);
+  const yAt = (v) => padT + ((maxVal - v) / span) * plotH;
+
+  // Grid ticks (~4-5 ticks)
+  const stepOptions = [1000, 2000, 2500, 5000, 10000];
+  let step = stepOptions.find((s) => span / s <= 5.5) || 10000;
+  const gridParts = [];
+  for (let v = minVal; v <= maxVal; v += step) {
+    const y = yAt(v);
+    const label = v === 0 ? '0 €' : `${Math.round(v / 100) / 10}k €`.replace('.', ',');
+    gridParts.push(
+      `<line class="${v === 0 ? 'chart-zero-line' : 'chart-grid-line'}" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>`,
+      `<text class="chart-axis-label" x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${label}</text>`
+    );
+  }
+
+  // Goal line
+  let goalMarkup = '';
+  if (plan.targetAmount > 0) {
+    const gy = yAt(plan.targetAmount);
+    const labelText = `${plan.targetLabel} (${Math.round(plan.targetAmount).toLocaleString('de-DE')} €)`;
+    goalMarkup = `
+      <line class="chart-goal-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}"/>
+      <text class="chart-goal-label" x="${padL + 6}" y="${Math.max(padT + 10, gy - 6).toFixed(1)}">${escapeHtml(labelText)}</text>
+    `;
+  }
+
+  // Paths
+  const basePts = rows.map((r, i) => `${xAt(i).toFixed(1)},${yAt(r.balBase).toFixed(1)}`);
+  const optPts = rows.map((r, i) => `${xAt(i).toFixed(1)},${yAt(r.balOpt).toFixed(1)}`);
+  const zeroY = yAt(Math.max(minVal, 0)).toFixed(1);
+  const areaPath = `M ${xAt(0).toFixed(1)},${zeroY} L ${basePts.join(' L ')} L ${xAt(rows.length - 1).toFixed(1)},${zeroY} Z`;
+
+  // X-axis labels & interactive points
+  const xLabels = [];
+  const dots = [];
+  const hits = [];
+  const colW = rows.length > 1 ? plotW / (rows.length - 1) : plotW;
+
+  rows.forEach((r, i) => {
+    const cx = xAt(i);
+    const cyBase = yAt(r.balBase);
+    const cyOpt = yAt(r.balOpt);
+    const isActive = activePlanFocusIndex === i;
+
+    xLabels.push(
+      `<text class="chart-axis-label" x="${cx.toFixed(1)}" y="${H - 10}" text-anchor="middle">${escapeHtml(r.label)}</text>`
+    );
+
+    if (r.balOpt !== r.balBase) {
+      dots.push(
+        `<circle class="chart-dot chart-dot-opt${isActive ? ' chart-dot-active' : ''}" cx="${cx.toFixed(1)}" cy="${cyOpt.toFixed(1)}" r="${isActive ? 5 : 3.5}"/>`
+      );
+    }
+
+    dots.push(
+      `<circle class="chart-dot chart-dot-base${isActive ? ' chart-dot-active' : ''}" cx="${cx.toFixed(1)}" cy="${cyBase.toFixed(1)}" r="${isActive ? 5.5 : 4}"/>`
+    );
+
+    const hitX = Math.max(padL, cx - colW / 2);
+    const hitW = Math.min(W - padR - hitX, colW);
+    hits.push(
+      `<rect class="chart-hit-target" data-plan-idx="${i}" x="${hitX.toFixed(1)}" y="${padT}" width="${Math.max(20, hitW).toFixed(1)}" height="${plotH}" tabindex="0" role="button" aria-label="${escapeHtml(r.fullDate)}: Basis ${formatEUR(r.balBase)}, mit Optional ${formatEUR(r.balOpt)}"/>`
+    );
+  });
+
+  svg.innerHTML = `
+    <title id="planChartTitle">Monatliche Vermögensentwicklung</title>
+    <desc id="planChartDesc">Verlauf des freien Cash-Bestands mit Basis-Szenario, optionalen Einnahmen und Ziellinie.</desc>
+    ${gridParts.join('')}
+    ${goalMarkup}
+    <path class="chart-area-base" d="${areaPath}"/>
+    <polyline class="chart-line-opt" points="${optPts.join(' ')}"/>
+    <polyline class="chart-line-base" points="${basePts.join(' ')}"/>
+    ${dots.join('')}
+    ${xLabels.join('')}
+    ${hits.join('')}
+  `;
+
+  svg.querySelectorAll('[data-plan-idx]').forEach((el) => {
+    const activate = () => {
+      const idx = Number(el.getAttribute('data-plan-idx'));
+      activePlanFocusIndex = idx;
+      updatePlanFocusReadout(rows, idx);
+    };
+    el.addEventListener('pointerenter', activate);
+    el.addEventListener('click', activate);
+    el.addEventListener('focus', activate);
+  });
+
+  const defaultIdx = activePlanFocusIndex !== null && activePlanFocusIndex < rows.length ? activePlanFocusIndex : null;
+  if (defaultIdx !== null) {
+    updatePlanFocusReadout(rows, defaultIdx);
+  } else {
+    updatePlanFocusReadout(rows, -1);
+  }
+}
+
+function renderPlanView() {
+  if (!document.getElementById('view-plan')) return;
+  const forecast = computeForecast();
+  const { plan, recurring, rows, goalBaseRow, goalOptRow } = forecast;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt('planMonthlySurplus', formatEUR(recurring.surplus));
+  setTxt(
+    'planSurplusMeta',
+    plan.pauseScalable && recurring.scalableMonthly > 0
+      ? `inkl. ${formatEUR(recurring.scalableMonthly)} pausiertem Sparplan`
+      : `Gehalt − Fixkosten − ${formatEUR(recurring.monthlyBudget)} Budget`
+  );
+
+  const baseGoalEl = document.getElementById('planGoalDateBase');
+  if (baseGoalEl) {
+    baseGoalEl.textContent = goalBaseRow ? goalBaseRow.fullDate : 'noch offen';
+    baseGoalEl.classList.toggle('positive', Boolean(goalBaseRow));
+  }
+  setTxt(
+    'planGoalMetaBase',
+    goalBaseRow
+      ? `Stand: ${formatEUR(goalBaseRow.balBase)}`
+      : `nach ${plan.horizonMonths} Mon.: ${formatEUR(rows[rows.length - 1].balBase)}`
+  );
+
+  setTxt('planGoalDateOpt', goalOptRow ? goalOptRow.fullDate : 'noch offen');
+  setTxt(
+    'planGoalMetaOpt',
+    goalOptRow
+      ? `Stand: ${formatEUR(goalOptRow.balOpt)}`
+      : `nach ${plan.horizonMonths} Mon.: ${formatEUR(rows[rows.length - 1].balOpt)}`
+  );
+
+  setTxt('planGoalLegendText', `${plan.targetLabel} (${formatEUR(plan.targetAmount)})`);
+  const pauseToggle = document.getElementById('planPauseScalableToggle');
+  if (pauseToggle) pauseToggle.checked = Boolean(plan.pauseScalable);
+
+  setTxt('planHorizonHint', `${plan.horizonMonths} Zyklen ab ${rows[1]?.fullDate || ''}`);
+  setTxt('planItemsSummary', `${plan.items.length} ${plan.items.length === 1 ? 'Posten' : 'Posten'}`);
+
+  renderPlanChart(forecast);
+
+  // Render planned one-off items
+  const listEl = document.getElementById('planItemsList');
+  if (listEl) {
+    listEl.innerHTML = '';
+    const sorted = [...plan.items].sort((a, b) => a.monthKey.localeCompare(b.monthKey) || a.title.localeCompare(b.title));
+    if (sorted.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'sheet-empty';
+      empty.textContent = 'Noch keine Einmalposten geplant. Tippe auf „Posten planen“, um Anschaffungen oder Einnahmen einzutragen.';
+      listEl.appendChild(empty);
+    } else {
+      for (const item of sorted) {
+        const li = document.createElement('li');
+        li.className = 'plan-item-row';
+        const isIncome = item.type === 'income';
+        li.innerHTML = `
+          <div class="plan-item-title-wrap">
+            <span class="plan-item-title">${escapeHtml(item.title)}</span>
+            ${item.optional ? '<span class="plan-badge plan-badge-opt">Optional</span>' : ''}
+          </div>
+          <span class="plan-item-month">${escapeHtml(formatPlanMonthShort(item.monthKey))}</span>
+          <span class="plan-item-amount ${isIncome ? 'income' : 'expense'}">${isIncome ? '+' : '−'}${formatEUR(item.amount)}</span>
+          <button type="button" class="icon-btn" data-edit-plan-item="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.title)} bearbeiten">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+          </button>
+        `;
+        listEl.appendChild(li);
+      }
+    }
+  }
+
+  // Render responsive table
+  const tbody = document.getElementById('planTableBody');
+  if (tbody) {
+    tbody.innerHTML = '';
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      const eventsHtml = r.events.length
+        ? r.events
+            .map((e) => `${e.type === 'income' ? '+' : '−'}${formatEUR(e.amount)} ${escapeHtml(e.title)}${e.optional ? ' (opt.)' : ''}`)
+            .join('<br>')
+        : r.monthKey
+          ? '—'
+          : 'Start-Cash';
+      const baseHit = plan.targetAmount > 0 && r.balBase >= plan.targetAmount;
+      const optHit = plan.targetAmount > 0 && r.balOpt >= plan.targetAmount;
+
+      tr.innerHTML = `
+        <th scope="row">${escapeHtml(r.fullDate)}</th>
+        <td class="num-col">${r.monthKey ? `+${formatEUR(r.surplus)}` : '—'}</td>
+        <td class="plan-table-events">${eventsHtml}</td>
+        <td class="num-col ${baseHit ? 'plan-goal-hit' : ''}">${formatEUR(r.balBase)}</td>
+        <td class="num-col ${optHit ? 'plan-goal-hit-opt' : ''}">${formatEUR(r.balOpt)}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+}
+
+function bindPlanEvents() {
+  const pauseToggle = document.getElementById('planPauseScalableToggle');
+  pauseToggle?.addEventListener('change', () => {
+    state.plan = normalizePlan(state.plan);
+    state.plan.pauseScalable = pauseToggle.checked;
+    saveState(true);
+  });
+
+  // Start & Ziel Dialog
+  const settingsDialog = document.getElementById('planSettingsDialog');
+  document.getElementById('editPlanSettingsBtn')?.addEventListener('click', () => {
+    const plan = normalizePlan(state.plan);
+    document.getElementById('planStartCashInput').value = String(plan.startCash).replace('.', ',');
+    document.getElementById('planTargetAmountInput').value = String(plan.targetAmount).replace('.', ',');
+    document.getElementById('planTargetLabelInput').value = plan.targetLabel || 'Sparziel';
+    document.getElementById('planHorizonInput').value = String(plan.horizonMonths || 10);
+    settingsDialog?.showModal();
+  });
+  document.getElementById('cancelPlanSettingsBtn')?.addEventListener('click', () => settingsDialog?.close());
+  document.getElementById('planSettingsForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const startCash = parsePlanDecimal(document.getElementById('planStartCashInput').value);
+    const targetAmount = parsePlanDecimal(document.getElementById('planTargetAmountInput').value);
+    const targetLabel = document.getElementById('planTargetLabelInput').value.trim() || 'Ziel';
+    const horizonMonths = Number(document.getElementById('planHorizonInput').value) || 10;
+    if (!Number.isFinite(startCash) || !Number.isFinite(targetAmount) || targetAmount < 0) {
+      showToast('Bitte gültige Beträge eingeben.');
+      return;
+    }
+    state.plan = {
+      ...normalizePlan(state.plan),
+      startCash: Math.round(startCash * 100) / 100,
+      targetAmount: Math.round(targetAmount * 100) / 100,
+      targetLabel,
+      horizonMonths
+    };
+    activePlanFocusIndex = null;
+    settingsDialog?.close();
+    saveState(true);
+    showToast('✓ Prognose aktualisiert');
+  });
+
+  // Posten planen Dialog
+  const itemDialog = document.getElementById('planItemDialog');
+  const deleteBtn = document.getElementById('deletePlanItemBtn');
+
+  function openPlanItemDialog(existing = null) {
+    document.getElementById('planItemDialogTitle').textContent = existing ? 'Posten bearbeiten' : 'Posten planen';
+    document.getElementById('planItemIdInput').value = existing ? existing.id : '';
+    document.getElementById('planItemTitleInput').value = existing ? existing.title : '';
+    document.getElementById('planItemTypeInput').value = existing ? existing.type : 'expense';
+    document.getElementById('planItemAmountInput').value = existing ? String(existing.amount).replace('.', ',') : '';
+    document.getElementById('planItemMonthInput').value = existing ? existing.monthKey : getNextCycleMonthKey();
+    document.getElementById('planItemOptionalInput').checked = existing ? Boolean(existing.optional) : false;
+    if (deleteBtn) deleteBtn.hidden = !existing;
+    itemDialog?.showModal();
+  }
+
+  document.getElementById('addPlanItemBtn')?.addEventListener('click', () => openPlanItemDialog(null));
+  document.getElementById('cancelPlanItemBtn')?.addEventListener('click', () => itemDialog?.close());
+
+  document.getElementById('planItemsList')?.addEventListener('click', (e) => {
+    const editBtn = e.target.closest('[data-edit-plan-item]');
+    if (!editBtn) return;
+    const id = editBtn.getAttribute('data-edit-plan-item');
+    const found = normalizePlan(state.plan).items.find((it) => it.id === id);
+    if (found) openPlanItemDialog(found);
+  });
+
+  deleteBtn?.addEventListener('click', () => {
+    const id = document.getElementById('planItemIdInput').value;
+    if (!id) return;
+    state.plan = normalizePlan(state.plan);
+    state.plan.items = state.plan.items.filter((it) => it.id !== id);
+    if (!state.deletedIds.includes(id)) state.deletedIds.push(id);
+    activePlanFocusIndex = null;
+    itemDialog?.close();
+    saveState(true);
+    showToast('Posten entfernt');
+  });
+
+  document.getElementById('planItemForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('planItemIdInput').value.trim();
+    const title = document.getElementById('planItemTitleInput').value.trim();
+    const type = document.getElementById('planItemTypeInput').value === 'income' ? 'income' : 'expense';
+    const amount = parsePlanDecimal(document.getElementById('planItemAmountInput').value);
+    const monthKey = document.getElementById('planItemMonthInput').value;
+    const optional = document.getElementById('planItemOptionalInput').checked;
+
+    if (!title || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}$/.test(monthKey)) {
+      showToast('Bitte alle Felder gültig ausfüllen.');
+      return;
+    }
+
+    state.plan = normalizePlan(state.plan);
+    const payload = {
+      id: id || `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      type,
+      amount: Math.round(amount * 100) / 100,
+      monthKey,
+      optional
+    };
+
+    const existingIdx = state.plan.items.findIndex((it) => it.id === payload.id);
+    if (existingIdx >= 0) {
+      state.plan.items[existingIdx] = payload;
+    } else {
+      state.plan.items.push(payload);
+    }
+
+    activePlanFocusIndex = null;
+    itemDialog?.close();
+    saveState(true);
+    showToast(existingIdx >= 0 ? '✓ Posten aktualisiert' : '✓ Posten eingeplant');
+  });
 }
 
 async function handleLogout() {
@@ -3379,6 +3940,7 @@ function waitForFinanzplanCloud() {
 document.addEventListener('DOMContentLoaded', async () => {
   setupModernDialogs();
   bindEvents();
+  bindPlanEvents();
   bindAuthUI();
   bindLandingAndMonetizationUI();
 
