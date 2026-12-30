@@ -22,11 +22,18 @@ rules_version = '2';
 //   - fixedBills: list (required, max 500 entries)
 //   - annualBills: list (required, max 500 entries)
 //   - months: map (required, max 240 cycle keys e.g. "2026-10" -> month record map)
+//   - plan: map (optional, allowed keys only):
+//       - startCash: number (optional)
+//       - targetAmount: number (optional, >= 0)
+//       - targetLabel: string (optional, max 80 chars)
+//       - horizonMonths: number (optional, 1..60)
+//       - pauseScalable: bool (optional)
+//       - items: list (optional, max 200 entries)
 //
 // Note: Firestore Security Rules CEL does not support loops over arbitrary-length
 // lists/maps, so per-element validation inside `deletedIds`, `fixedBills`,
-// `annualBills`, and `months` values is bounded by collection size limits
-// alongside Firestore's built-in 1 MiB document size limit.
+// `annualBills`, `months`, and `plan.items` values is bounded by collection size
+// limits alongside Firestore's built-in 1 MiB document size limit.
 //
 // ===============================================================
 
@@ -113,6 +120,28 @@ service cloud.firestore {
         isNumber(settings.creditCardDay) && settings.creditCardDay >= 1 && settings.creditCardDay <= 31;
     }
 
+    // Validate optional plan map field
+    function isValidOptionalPlan(data) {
+      let allowedKeys = [
+        'startCash',
+        'targetAmount',
+        'targetLabel',
+        'horizonMonths',
+        'pauseScalable',
+        'items'
+      ];
+      return !('plan' in data) || (
+        data.plan is map &&
+        data.plan.keys().hasOnly(allowedKeys) &&
+        (!('startCash' in data.plan) || isNumber(data.plan.startCash)) &&
+        (!('targetAmount' in data.plan) || (isNumber(data.plan.targetAmount) && data.plan.targetAmount >= 0)) &&
+        (!('targetLabel' in data.plan) || (data.plan.targetLabel is string && data.plan.targetLabel.size() <= 80)) &&
+        (!('horizonMonths' in data.plan) || (isNumber(data.plan.horizonMonths) && data.plan.horizonMonths >= 1 && data.plan.horizonMonths <= 60)) &&
+        (!('pauseScalable' in data.plan) || data.plan.pauseScalable is bool) &&
+        (!('items' in data.plan) || isValidList(data.plan.items, 200))
+      );
+    }
+
     function isValidUserDocument(data, uid) {
       let allowedFields = [
         'ownerUid',
@@ -123,7 +152,8 @@ service cloud.firestore {
         'settings',
         'fixedBills',
         'annualBills',
-        'months'
+        'months',
+        'plan'
       ];
       let requiredFields = [
         'ownerUid',
@@ -155,7 +185,9 @@ service cloud.firestore {
         isValidSettings(data.settings) &&
         isValidList(data.fixedBills, 500) &&
         isValidList(data.annualBills, 500) &&
-        isValidBoundedMap(data.months, 240);
+        isValidBoundedMap(data.months, 240) &&
+        // Optional financing plan
+        isValidOptionalPlan(data);
     }
 
     // ===============================================================

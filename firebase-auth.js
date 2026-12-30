@@ -72,7 +72,21 @@ function buildUserDocument(uid, stateObj, user) {
     },
     fixedBills: Array.isArray(stateObj?.fixedBills) ? stateObj.fixedBills.slice(0, 500) : [],
     annualBills: Array.isArray(stateObj?.annualBills) ? stateObj.annualBills.slice(0, 500) : [],
-    months: stateObj?.months && typeof stateObj.months === 'object' ? stateObj.months : {}
+    months: stateObj?.months && typeof stateObj.months === 'object' ? stateObj.months : {},
+    ...(stateObj?.plan && typeof stateObj.plan === 'object'
+      ? {
+          plan: {
+            startCash: Number.isFinite(Number(stateObj.plan.startCash)) ? Number(stateObj.plan.startCash) : 0,
+            targetAmount: Number.isFinite(Number(stateObj.plan.targetAmount))
+              ? Math.max(0, Number(stateObj.plan.targetAmount))
+              : 0,
+            targetLabel: String(stateObj.plan.targetLabel || 'Sparziel').slice(0, 80),
+            horizonMonths: Math.min(60, Math.max(1, Number(stateObj.plan.horizonMonths) || 10)),
+            pauseScalable: Boolean(stateObj.plan.pauseScalable),
+            items: Array.isArray(stateObj.plan.items) ? stateObj.plan.items.slice(0, 200) : []
+          }
+        }
+      : {})
   });
   return clean;
 }

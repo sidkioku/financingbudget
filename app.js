@@ -1142,6 +1142,7 @@ function renderApp() {
   }
 
   updateShortcutGuideUrls();
+  renderPlanView();
 }
 
 function getShortcutPostEndpointUrl(gistIdOverride) {
@@ -1704,6 +1705,9 @@ function switchToView(viewId) {
     if (viewId === 'view-budget') pageTitleEl.textContent = 'Ausgabenkonto';
     else if (viewId === 'view-plan') pageTitleEl.textContent = 'Prognose';
     else pageTitleEl.textContent = 'Gehaltskonto';
+  }
+  if (viewId === 'view-plan') {
+    renderPlanView();
   }
   document.querySelectorAll('[data-target-view]').forEach((btn) => {
     const isActive = btn.getAttribute('data-target-view') === viewId;
