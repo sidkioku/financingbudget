@@ -1,8 +1,10 @@
-const CACHE_NAME = 'finanzplan-v24';
+const CACHE_NAME = 'finanzplan-v26';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './firebase-config.js',
+  './firebase-auth.js',
   './app.js',
   './manifest.webmanifest',
   './icon.svg',

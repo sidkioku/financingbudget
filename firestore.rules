@@ -1,0 +1,190 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID; single document per user)
+// Fields:
+//   - ownerUid: string (required, immutable, must equal {uid} and request.auth.uid, max 128 chars)
+//   - email: string (optional, empty string or valid email, max 320 chars)
+//   - displayName: string (optional, empty string allowed, max 120 chars)
+//   - updatedAt: number (required, int or float >= 0, epoch ms)
+//   - deletedIds: list (required, max 5000 entries)
+//   - settings: map (required, exact keys below)
+//       - baseSalary: number (required, >= 0)
+//       - monthlyBudget: number (required, >= 0)
+//       - salaryDay: number (required, 1..31)
+//       - creditCardDay: number (required, 1..31)
+//   - fixedBills: list (required, max 500 entries)
+//   - annualBills: list (required, max 500 entries)
+//   - months: map (required, max 240 cycle keys e.g. "2026-10" -> month record map)
+//
+// Note: Firestore Security Rules CEL does not support loops over arbitrary-length
+// lists/maps, so per-element validation inside `deletedIds`, `fixedBills`,
+// `annualBills`, and `months` values is bounded by collection size limits
+// alongside Firestore's built-in 1 MiB document size limit.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request is from an authenticated user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if a value is an int or float (non-NaN number)
+    function isNumber(value) {
+      return value is int || value is float;
+    }
+
+    // Validate required top-level fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only explicitly allowed top-level fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format (RFC-simplified pattern)
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate optional email field (absent, empty string, or valid email <= 320 chars)
+    function isValidOptionalEmail(data) {
+      return !('email' in data) ||
+        (data.email is string &&
+          data.email.size() <= 320 &&
+          (data.email == '' || isValidEmail(data.email)));
+    }
+
+    // Validate optional string field with length bounds
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validate a list type and maximum length
+    function isValidList(value, maxSize) {
+      return value is list && value.size() <= maxSize;
+    }
+
+    // Validate a map type and maximum key count
+    function isValidBoundedMap(value, maxKeys) {
+      return value is map && value.size() <= maxKeys;
+    }
+
+    // ===============================================================
+    // Domain Validators (used in BOTH create and update)
+    // ===============================================================
+
+    function isValidSettings(settings) {
+      let keys = ['baseSalary', 'monthlyBudget', 'salaryDay', 'creditCardDay'];
+      return settings is map &&
+        settings.keys().hasAll(keys) &&
+        settings.keys().hasOnly(keys) &&
+        isNumber(settings.baseSalary) && settings.baseSalary >= 0 && settings.baseSalary <= 100000000 &&
+        isNumber(settings.monthlyBudget) && settings.monthlyBudget >= 0 && settings.monthlyBudget <= 100000000 &&
+        isNumber(settings.salaryDay) && settings.salaryDay >= 1 && settings.salaryDay <= 31 &&
+        isNumber(settings.creditCardDay) && settings.creditCardDay >= 1 && settings.creditCardDay <= 31;
+    }
+
+    function isValidUserDocument(data, uid) {
+      let allowedFields = [
+        'ownerUid',
+        'email',
+        'displayName',
+        'updatedAt',
+        'deletedIds',
+        'settings',
+        'fixedBills',
+        'annualBills',
+        'months'
+      ];
+      let requiredFields = [
+        'ownerUid',
+        'updatedAt',
+        'deletedIds',
+        'settings',
+        'fixedBills',
+        'annualBills',
+        'months'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        // Ownership identity
+        data.ownerUid is string &&
+        data.ownerUid.size() > 0 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid == uid &&
+        data.ownerUid == request.auth.uid &&
+        // Optional profile metadata
+        isValidOptionalEmail(data) &&
+        isValidOptionalString(data, 'displayName', 120) &&
+        // Sync timestamp (epoch ms, int or float >= 0, bounded below year 2100)
+        isNumber(data.updatedAt) &&
+        data.updatedAt >= 0 &&
+        data.updatedAt <= 4102444800000 &&
+        // Budget collections and settings
+        isValidList(data.deletedIds, 5000) &&
+        isValidSettings(data.settings) &&
+        isValidList(data.fixedBills, 500) &&
+        isValidList(data.annualBills, 500) &&
+        isValidBoundedMap(data.months, 240);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      // Strictly owner-only single-document read; listing all users is forbidden
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      // Owner may create only their own document matching the strict schema
+      allow create: if isOwner(uid) &&
+        isValidUserDocument(request.resource.data, uid);
+
+      // Owner may update only their own document; ownerUid is immutable and
+      // full schema validation runs on every update
+      allow update: if isOwner(uid) &&
+        areImmutableFieldsUnchanged(['ownerUid']) &&
+        request.resource.data.ownerUid == resource.data.ownerUid &&
+        isValidUserDocument(request.resource.data, uid);
+
+      // Owner may delete only their own document
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny all other collections and paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

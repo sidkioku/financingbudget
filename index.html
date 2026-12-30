@@ -23,7 +23,91 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="copilot-layout">
+  <!-- Auth Gate (Login / Registrierung) -->
+  <section id="authScreen" class="auth-screen" aria-label="Anmeldung und Registrierung">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="4.2" rx="1.2" fill="currentColor"/>
+            <rect x="3" y="10" width="12.5" height="4.2" rx="1.2" fill="currentColor" opacity="0.72"/>
+            <rect x="3" y="16" width="7" height="4.2" rx="1.2" fill="#f5b942"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="auth-title">Finanzplan</h1>
+          <p class="auth-subtitle">Drei-Konten-Buch &ndash; sicher synchronisiert pro Konto</p>
+        </div>
+      </div>
+
+      <div id="authConfigNotice" class="auth-notice" role="status" hidden>
+        <strong>Firebase noch nicht konfiguriert:</strong>
+        Bitte trage die Web-App-Werte aus deiner Firebase Console in
+        <code>firebase-config.js</code> ein und aktiviere E-Mail/Passwort in
+        Firebase Authentication sowie Cloud Firestore.
+      </div>
+
+      <div id="authLoadingState" class="auth-loading" role="status" aria-live="polite">
+        Verbindung wird geprüft&hellip;
+      </div>
+
+      <div id="authFormsWrap" hidden>
+        <div class="auth-tabs" role="tablist" aria-label="Konto-Aktion">
+          <button type="button" id="authTabLogin" class="auth-tab active" role="tab" aria-selected="true" aria-controls="loginForm">Anmelden</button>
+          <button type="button" id="authTabRegister" class="auth-tab" role="tab" aria-selected="false" aria-controls="registerForm">Registrieren</button>
+        </div>
+
+        <div id="authFeedback" class="auth-feedback" role="alert" aria-live="assertive" hidden></div>
+
+        <!-- Anmelden -->
+        <form id="loginForm" class="auth-form" role="tabpanel" aria-labelledby="authTabLogin">
+          <div class="field-group">
+            <label for="loginEmailInput">E-Mail-Adresse</label>
+            <input type="email" id="loginEmailInput" name="email" class="input" autocomplete="username" spellcheck="false" enterkeyhint="next" required placeholder="name@beispiel.de">
+          </div>
+
+          <div class="field-group">
+            <label for="loginPasswordInput">Passwort</label>
+            <div class="password-field">
+              <input type="password" id="loginPasswordInput" name="password" class="input" autocomplete="current-password" enterkeyhint="done" required placeholder="Dein Passwort">
+              <button type="button" class="password-toggle" data-toggle-password="loginPasswordInput" aria-label="Passwort anzeigen" aria-pressed="false">Zeigen</button>
+            </div>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary auth-submit">Anmelden</button>
+
+          <button type="button" id="forgotPasswordBtn" class="text-btn auth-forgot">Passwort vergessen?</button>
+        </form>
+
+        <!-- Registrieren -->
+        <form id="registerForm" class="auth-form" role="tabpanel" aria-labelledby="authTabRegister" hidden>
+          <div class="field-group">
+            <label for="registerNameInput">Name (optional)</label>
+            <input type="text" id="registerNameInput" name="name" class="input" autocomplete="name" enterkeyhint="next" placeholder="z.B. Alex">
+          </div>
+
+          <div class="field-group">
+            <label for="registerEmailInput">E-Mail-Adresse</label>
+            <input type="email" id="registerEmailInput" name="email" class="input" autocomplete="username" spellcheck="false" enterkeyhint="next" required placeholder="name@beispiel.de">
+          </div>
+
+          <div class="field-group">
+            <label for="registerPasswordInput">Passwort (mind. 6 Zeichen)</label>
+            <div class="password-field">
+              <input type="password" id="registerPasswordInput" name="new-password" class="input" autocomplete="new-password" minlength="6" enterkeyhint="done" required placeholder="Neues Passwort wählen">
+              <button type="button" class="password-toggle" data-toggle-password="registerPasswordInput" aria-label="Passwort anzeigen" aria-pressed="false">Zeigen</button>
+            </div>
+          </div>
+
+          <button type="submit" id="registerSubmitBtn" class="btn btn-primary auth-submit">Konto erstellen</button>
+
+          <p class="auth-hint">Neue Konten starten mit neutralen Beispielposten (z.&nbsp;B. Miete, Strom, Internet), die du direkt anpassen kannst.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="copilot-layout" hidden>
     <!-- Desktop Left Sidebar -->
     <aside class="sidebar" aria-label="Hauptnavigation">
       <div class="sidebar-brand">
@@ -62,9 +146,14 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="sidebar-user" aria-label="Angemeldetes Konto">
+          <span class="sidebar-user-avatar" id="sidebarUserAvatar" aria-hidden="true">?</span>
+          <span class="sidebar-user-text" id="sidebarUserLabel">Konto</span>
+        </div>
+
         <button type="button" class="nav-item" data-open-sync title="Cloud-Sync und Apple Pay">
           <span class="sync-dot" aria-hidden="true"></span>
-          <span class="nav-label sync-label">Lokal</span>
+          <span class="nav-label sync-label">Cloud</span>
         </button>
 
         <button type="button" class="nav-item" data-open-tools>
@@ -73,6 +162,15 @@
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
           <span class="nav-label">Einstellungen</span>
+        </button>
+
+        <button type="button" class="nav-item" id="sidebarLogoutBtn">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span class="nav-label">Abmelden</span>
         </button>
       </div>
     </aside>
@@ -322,6 +420,14 @@
         <div>
           <div class="tool-title">Mitteilungen &amp; Kalender-Export</div>
           <div class="tool-desc">Tägliche Übersicht &amp; Fälligkeiten als Kalenderdatei (.ics)</div>
+        </div>
+        <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
+      </button>
+
+      <button type="button" class="tool-row tool-row-danger" id="toolLogoutTile">
+        <div>
+          <div class="tool-title">Abmelden</div>
+          <div class="tool-desc" id="toolsAccountDesc">Vom aktuellen Konto abmelden</div>
         </div>
         <span class="tool-chevron" aria-hidden="true">&rsaquo;</span>
       </button>
@@ -682,8 +788,23 @@
     </form>
   </dialog>
 
+  <!-- MODAL 6: Vorhandene lokale Daten übernehmen -->
+  <dialog id="migrateLocalDialog" aria-labelledby="migrateLocalDialogTitle">
+    <div class="dialog-header">
+      <h2 id="migrateLocalDialogTitle" class="dialog-title">Lokale Daten gefunden</h2>
+    </div>
+    <p class="dialog-subtitle">
+      In diesem Browser sind bereits lokale Finanzplan-Daten gespeichert. Möchtest du sie in dein Konto übernehmen oder mit neutralen Beispielposten starten?
+    </p>
+    <div class="dialog-actions dialog-actions-split">
+      <button type="button" id="skipLocalMigrateBtn" class="btn">Mit Vorlage starten</button>
+      <button type="button" id="confirmLocalMigrateBtn" class="btn btn-primary">Daten übernehmen</button>
+    </div>
+  </dialog>
+
   <div id="toastBanner" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script type="module" src="firebase-auth.js"></script>
   <script src="app.js" defer></script>
 </body>
 </html>

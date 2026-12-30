@@ -1,36 +1,38 @@
 // Finanzplan — Null-Aufwand Ausgaben- & Fixkosten-Tracker
 // Pre-loaded with Monatliche_Ausgaben.numbers data
 
-const STORAGE_KEY = 'finanzplan_state_v1';
-const SYNC_CONFIG_KEY = 'finanzplan_sync_v1';
+const LEGACY_STORAGE_KEY = 'finanzplan_state_v1';
+const LEGACY_SYNC_CONFIG_KEY = 'finanzplan_sync_v1';
+const STORAGE_KEY_PREFIX = 'finanzplan_state_uid_';
+const SYNC_CONFIG_KEY_PREFIX = 'finanzplan_sync_uid_';
+
+let currentUser = null;
+
+function getStorageKey() {
+  return currentUser && currentUser.uid ? `${STORAGE_KEY_PREFIX}${currentUser.uid}` : LEGACY_STORAGE_KEY;
+}
+
+function getSyncConfigKey() {
+  return currentUser && currentUser.uid ? `${SYNC_CONFIG_KEY_PREFIX}${currentUser.uid}` : LEGACY_SYNC_CONFIG_KEY;
+}
 
 const DEFAULT_FIXED_BILLS = [
-  { id: 'gen-v4y', name: 'Generali Vermögensaufbau4you', amount: 50.00, dayLabel: '03.' },
-  { id: 'gen-basis', name: 'Generali Basisrente', amount: 133.11, dayLabel: '01.' },
-  { id: 'icloud', name: 'iCloud', amount: 9.99, dayLabel: 'Kreditkartenabrechnung' },
-  { id: 'mobil', name: 'Mobil', amount: 17.49, dayLabel: '16.' },
-  { id: 'gez', name: 'Rundfunkgebühren', amount: 55.08, dayLabel: '15.01.,15.04.,15.07.,15.10.', quarterlyActual: 55.08 },
-  { id: 'strom', name: 'Strom', amount: 66.00, dayLabel: '15.' },
-  { id: 'gen-haft', name: 'Generali Privathaftpflicht', amount: 10.66, dayLabel: '02.' },
-  { id: 'gen-zahn', name: 'Generali Zahnzusatzversicherung', amount: 35.50, dayLabel: '02.' },
-  { id: 'junitiv', name: 'Junitiv', amount: 300.00, dayLabel: '20.' },
-  { id: 'miete', name: 'Miete', amount: 420.00, dayLabel: '30.' },
-  { id: 'internet', name: 'Internet', amount: 32.97, dayLabel: '22.' },
-  { id: 'clever', name: 'Clever', amount: 30.00, dayLabel: '' },
-  { id: 'ija', name: 'IJA', amount: 15.00, dayLabel: '07.' },
-  { id: 'fit', name: 'Fitness', amount: 17.80, dayLabel: 'Alle 14 Tage', recurrence: 'interval', intervalDays: 14, anchorDate: '2026-12-01' },
-  { id: 'scalable', name: 'Scalable Broker', amount: 250.00, dayLabel: '01.' },
-  { id: 'yt-prem', name: 'YouTube Premium', amount: 8.99, dayLabel: 'Kreditkartenabrechnung' },
-  { id: 'd-ticket', name: 'Deutschlandticket', amount: 59.85, dayLabel: '02.' }
+  { id: 'tpl-miete', name: 'Miete', amount: 650.00, dayLabel: '01.' },
+  { id: 'tpl-strom', name: 'Strom', amount: 70.00, dayLabel: '15.' },
+  { id: 'tpl-internet', name: 'Internet', amount: 35.00, dayLabel: '20.' },
+  { id: 'tpl-mobil', name: 'Mobilfunk', amount: 15.00, dayLabel: '16.' },
+  { id: 'tpl-gez', name: 'Rundfunkbeitrag', amount: 55.08, dayLabel: '15.01.,15.04.,15.07.,15.10.', quarterlyActual: 55.08 },
+  { id: 'tpl-dticket', name: 'Deutschlandticket', amount: 58.00, dayLabel: '02.' },
+  { id: 'tpl-stream', name: 'Streaming / Cloud', amount: 12.99, dayLabel: 'Kreditkartenabrechnung' },
+  { id: 'tpl-fit', name: 'Fitnessstudio', amount: 30.00, dayLabel: 'Alle 14 Tage', recurrence: 'interval', intervalDays: 14, anchorDate: '2026-12-01' },
+  { id: 'tpl-sparplan', name: 'Sparplan / Rücklage', amount: 200.00, dayLabel: '01.' }
 ];
 
 const DEFAULT_ANNUAL_BILLS = [
-  { id: 'ann-rs', name: 'Rechtsschutzversicherung', amount: 249.97, dateLabel: '03.03.', month: 3 },
-  { id: 'ann-abfall', name: 'Abfallgebühr', amount: 66.15, dateLabel: '25.02.', month: 2 },
-  { id: 'ann-bc25', name: 'BahnCard 25', amount: 29.99, dateLabel: 'September', month: 9 },
-  { id: 'ann-iptv', name: 'IPTV', amount: 30.00, dateLabel: 'Mai', month: 5 },
-  { id: 'ann-rad', name: 'Fahrradvollkasko', amount: 100.00, dateLabel: 'Juni', month: 6 },
-  { id: 'ann-gfd', name: 'GfD BW e.V.', amount: 120.00, dateLabel: 'Januar', month: 1 }
+  { id: 'tpl-ann-haft', name: 'Haftpflichtversicherung', amount: 60.00, dateLabel: 'Januar', month: 1 },
+  { id: 'tpl-ann-hausrat', name: 'Hausratversicherung', amount: 90.00, dateLabel: 'März', month: 3 },
+  { id: 'tpl-ann-neben', name: 'Nebenkosten / Abfall', amount: 120.00, dateLabel: 'Juni', month: 6 },
+  { id: 'tpl-ann-mitglied', name: 'Mitgliedschaft / BahnCard', amount: 60.00, dateLabel: 'September', month: 9 }
 ];
 
 const eurFormatter = new Intl.NumberFormat('de-DE', {
@@ -331,36 +333,41 @@ function createInitialState() {
       salaryDay: 20,
       creditCardDay: 28
     },
-    fixedBills: DEFAULT_FIXED_BILLS,
-    annualBills: DEFAULT_ANNUAL_BILLS,
+    fixedBills: DEFAULT_FIXED_BILLS.map((item) => ({ ...item })),
+    annualBills: DEFAULT_ANNUAL_BILLS.map((item) => ({ ...item })),
     months: {}
   };
 }
 
+function hydrateState(parsed) {
+  if (!parsed || typeof parsed !== 'object') return createInitialState();
+  const base = createInitialState();
+  return normalizeExpectedIncomesAcrossCycles({
+    ...base,
+    ...parsed,
+    deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+    settings: { ...base.settings, ...(parsed.settings || {}) },
+    fixedBills: Array.isArray(parsed.fixedBills) ? parsed.fixedBills : base.fixedBills,
+    annualBills: Array.isArray(parsed.annualBills) ? parsed.annualBills : base.annualBills,
+    months: parsed.months && typeof parsed.months === 'object' ? parsed.months : {}
+  });
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey());
     if (!raw) return createInitialState();
-    const parsed = JSON.parse(raw);
-    return normalizeExpectedIncomesAcrossCycles({
-      ...createInitialState(),
-      ...parsed,
-      deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
-      settings: { ...createInitialState().settings, ...(parsed.settings || {}) },
-      fixedBills: Array.isArray(parsed.fixedBills) ? parsed.fixedBills : DEFAULT_FIXED_BILLS,
-      annualBills: Array.isArray(parsed.annualBills) ? parsed.annualBills : DEFAULT_ANNUAL_BILLS,
-      months: parsed.months || {}
-    });
+    return hydrateState(JSON.parse(raw));
   } catch {
     return createInitialState();
   }
 }
 
-const DEFAULT_GIST_ID = 'e5b19c723fa2912e74dae29ce1aa2fe6';
+const DEFAULT_GIST_ID = '';
 
 function loadSyncConfig() {
   try {
-    const raw = localStorage.getItem(SYNC_CONFIG_KEY);
+    const raw = localStorage.getItem(getSyncConfigKey());
     if (!raw) return { gistId: DEFAULT_GIST_ID, gistToken: '' };
     const parsed = JSON.parse(raw);
     return {
@@ -372,8 +379,8 @@ function loadSyncConfig() {
   }
 }
 
-let state = loadState();
-let syncConfig = loadSyncConfig();
+let state = createInitialState();
+let syncConfig = { gistId: '', gistToken: '' };
 let activeMonthKey = getTodayMonthKey();
 
 function ensureMonthRecord(monthKey) {
@@ -394,8 +401,11 @@ function ensureMonthRecord(monthKey) {
 function saveState(triggerCloudSync = true) {
   normalizeExpectedIncomesAcrossCycles(state);
   state.updatedAt = Date.now();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  localStorage.setItem(getStorageKey(), JSON.stringify(state));
   renderApp();
+  if (triggerCloudSync && currentUser && window.FinanzplanCloud && window.FinanzplanCloud.isReady()) {
+    window.FinanzplanCloud.scheduleSaveUserState(currentUser.uid, state, currentUser);
+  }
   if (triggerCloudSync && syncConfig.gistId && syncConfig.gistToken) {
     pushToGist();
   }
@@ -1162,7 +1172,7 @@ async function handleIncomingUrlParams() {
   const incomingToken = hashParams.get('gistToken') || params.get('gistToken');
   if (incomingGistId && incomingToken) {
     syncConfig = { gistId: incomingGistId.trim(), gistToken: incomingToken.trim() };
-    localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+    localStorage.setItem(getSyncConfigKey(), JSON.stringify(syncConfig));
     url.searchParams.delete('gistId');
     url.searchParams.delete('gistToken');
     url.hash = '';
@@ -1374,7 +1384,7 @@ function applyInboxCommentsToState(comments) {
 
   if (newlyAdded.length > 0) {
     state.updatedAt = Date.now();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(getStorageKey(), JSON.stringify(state));
     renderApp();
   }
 
@@ -1470,7 +1480,7 @@ async function pullFromGist({ silent = false } = {}) {
 
       if (beforeJson !== afterJson) {
         state = merged;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(getStorageKey(), JSON.stringify(state));
         renderApp();
       }
     }
@@ -1536,7 +1546,7 @@ async function pushToGist() {
       if (file && file.content) {
         const remoteState = JSON.parse(file.content);
         state = mergeStates(state, remoteState);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(getStorageKey(), JSON.stringify(state));
         renderApp();
       }
       if (Number(getData.comments) > 0) {
@@ -2456,7 +2466,7 @@ function bindEvents() {
       gistId: document.getElementById('gistIdInput').value.trim(),
       gistToken: document.getElementById('gistTokenInput').value.trim()
     };
-    localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncConfig));
+    localStorage.setItem(getSyncConfigKey(), JSON.stringify(syncConfig));
     updateShortcutGuideUrls();
     await pullFromGist();
     showToast('☁️ Cloud-Sync gespeichert & abgeglichen');
@@ -2517,8 +2527,12 @@ function bindEvents() {
   });
 
   document.getElementById('copyDailyPushUrlBtn').addEventListener('click', async () => {
-    const gId = syncConfig.gistId || DEFAULT_GIST_ID;
-    const rawUrl = `https://gist.githubusercontent.com/sidkioku/${encodeURIComponent(gId)}/raw/finanzplan_heute.txt`;
+    const gId = syncConfig.gistId;
+    if (!gId) {
+      showToast('Bitte zuerst unter „Cloud-Sync“ deine eigene Gist-ID eintragen.');
+      return;
+    }
+    const rawUrl = `https://gist.githubusercontent.com/raw/${encodeURIComponent(gId)}/finanzplan_heute.txt`;
     await navigator.clipboard.writeText(rawUrl);
     if (syncConfig.gistId && syncConfig.gistToken) {
       pushToGist();
@@ -2659,7 +2673,7 @@ function downloadUpcomingBillsIcs() {
               : '';
         lines.push(
           'BEGIN:VEVENT',
-          `UID:finanzplan-${sched.key}-${cycKey}@sidkioku.github.io`,
+          `UID:finanzplan-${sched.key}-${cycKey}@finanzplan.app`,
           `DTSTART;VALUE=DATE:${dStr}`,
           `DTEND;VALUE=DATE:${nextDStr}`,
           `SUMMARY:💶 ${bill.name}: ${formatEUR(sched.amount)}`,
@@ -2685,18 +2699,328 @@ function downloadUpcomingBillsIcs() {
   showToast('📅 Kalender-Datei (.ics) mit iPhone-Erinnerungen geladen!');
 }
 
-// Initialize
-document.addEventListener('DOMContentLoaded', async () => {
-  setupModernDialogs();
-  bindEvents();
+// =========================================================
+// AUTHENTICATION & FIRESTORE PER-USER LIFECYCLE
+// =========================================================
+let appBootedForUid = null;
+let autoSyncStarted = false;
+
+function setAuthFeedback(message, isSuccess = false) {
+  const el = document.getElementById('authFeedback');
+  if (!el) return;
+  if (!message) {
+    el.hidden = true;
+    el.textContent = '';
+    el.classList.remove('is-success');
+    return;
+  }
+  el.textContent = message;
+  el.classList.toggle('is-success', isSuccess);
+  el.hidden = false;
+}
+
+function switchAuthTab(mode) {
+  const isRegister = mode === 'register';
+  const loginTab = document.getElementById('authTabLogin');
+  const registerTab = document.getElementById('authTabRegister');
+  const loginForm = document.getElementById('loginForm');
+  const registerForm = document.getElementById('registerForm');
+
+  loginTab?.classList.toggle('active', !isRegister);
+  registerTab?.classList.toggle('active', isRegister);
+  loginTab?.setAttribute('aria-selected', String(!isRegister));
+  registerTab?.setAttribute('aria-selected', String(isRegister));
+
+  if (loginForm) loginForm.hidden = isRegister;
+  if (registerForm) registerForm.hidden = !isRegister;
+  setAuthFeedback('');
+}
+
+function updateAccountUi(user) {
+  const labelEl = document.getElementById('sidebarUserLabel');
+  const avatarEl = document.getElementById('sidebarUserAvatar');
+  const descEl = document.getElementById('toolsAccountDesc');
+  const display = user?.displayName || user?.email || 'Konto';
+  if (labelEl) {
+    labelEl.textContent = display;
+    labelEl.title = user?.email || display;
+  }
+  if (avatarEl) {
+    avatarEl.textContent = (display.trim()[0] || '?').toUpperCase();
+  }
+  if (descEl) {
+    descEl.textContent = user?.email ? `Angemeldet als ${user.email}` : 'Vom aktuellen Konto abmelden';
+  }
+}
+
+function showAuthScreen({ configured = true, errorMsg = '' } = {}) {
+  document.getElementById('appShell').hidden = true;
+  document.getElementById('authScreen').hidden = false;
+  document.getElementById('authLoadingState').hidden = true;
+  document.getElementById('authConfigNotice').hidden = configured;
+  document.getElementById('authFormsWrap').hidden = !configured;
+  if (errorMsg) {
+    setAuthFeedback(errorMsg, false);
+  }
+}
+
+function showAppShell() {
+  document.getElementById('authScreen').hidden = true;
+  document.getElementById('appShell').hidden = false;
+}
+
+function promptLocalMigrationIfNeeded() {
+  return new Promise((resolve) => {
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) {
+      resolve(null);
+      return;
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      resolve(null);
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.fixedBills)) {
+      resolve(null);
+      return;
+    }
+
+    const dialog = document.getElementById('migrateLocalDialog');
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      resolve(null);
+      return;
+    }
+
+    const confirmBtn = document.getElementById('confirmLocalMigrateBtn');
+    const skipBtn = document.getElementById('skipLocalMigrateBtn');
+
+    const finish = (useLocal) => {
+      confirmBtn?.removeEventListener('click', onConfirm);
+      skipBtn?.removeEventListener('click', onSkip);
+      dialog.removeEventListener('cancel', onCancel);
+      if (dialog.open) dialog.close();
+      resolve(useLocal ? hydrateState(parsed) : null);
+    };
+
+    const onConfirm = () => finish(true);
+    const onSkip = () => finish(false);
+    const onCancel = (e) => {
+      e.preventDefault();
+      finish(false);
+    };
+
+    confirmBtn?.addEventListener('click', onConfirm);
+    skipBtn?.addEventListener('click', onSkip);
+    dialog.addEventListener('cancel', onCancel);
+    dialog.showModal();
+  });
+}
+
+async function handleAuthenticatedUser(user) {
+  currentUser = user;
+  updateAccountUi(user);
+  showAppShell();
+
+  if (appBootedForUid === user.uid) return;
+  appBootedForUid = user.uid;
+
+  syncConfig = loadSyncConfig();
+  state = loadState();
   renderApp();
+
+  const cloud = window.FinanzplanCloud;
+  if (cloud && cloud.isReady()) {
+    try {
+      const remoteData = await cloud.loadUserState(user.uid);
+      if (remoteData) {
+        state = mergeStates(state, hydrateState(remoteData));
+        localStorage.setItem(getStorageKey(), JSON.stringify(state));
+        renderApp();
+      } else {
+        const migrated = await promptLocalMigrationIfNeeded();
+        if (migrated) {
+          state = migrated;
+          showToast('✓ Lokale Daten in dein Konto übernommen');
+        } else {
+          state = createInitialState();
+        }
+        state.updatedAt = Date.now();
+        localStorage.setItem(getStorageKey(), JSON.stringify(state));
+        renderApp();
+        await cloud.saveUserStateNow(user.uid, state, user);
+      }
+
+      cloud.subscribeUserState(user.uid, (incoming) => {
+        const merged = mergeStates(state, hydrateState(incoming));
+        if (JSON.stringify(merged) !== JSON.stringify(state)) {
+          state = merged;
+          localStorage.setItem(getStorageKey(), JSON.stringify(state));
+          renderApp();
+        }
+      });
+    } catch (err) {
+      console.warn('Firestore load/sync warning:', err);
+      showToast('Hinweis: Cloud-Daten konnten gerade nicht geladen werden.');
+    }
+  }
+
   await handleIncomingUrlParams();
   if (syncConfig.gistId && syncConfig.gistToken) {
     await pullFromGist({ silent: false });
   }
-  startAutoSyncLoop();
+  if (!autoSyncStarted) {
+    autoSyncStarted = true;
+    startAutoSyncLoop();
+  }
+  triggerAppNotification({ force: false });
+}
+
+async function handleLogout() {
+  const cloud = window.FinanzplanCloud;
+  const toolsDialog = document.getElementById('toolsDialog');
+  if (toolsDialog && toolsDialog.open) toolsDialog.close();
+  appBootedForUid = null;
+  currentUser = null;
+  if (cloud) {
+    try {
+      await cloud.logout();
+    } catch {
+      // Ignore logout errors
+    }
+  }
+  state = createInitialState();
+  syncConfig = { gistId: '', gistToken: '' };
+  renderApp();
+  showAuthScreen({ configured: cloud ? cloud.isConfigured() : false });
+  switchAuthTab('login');
+  showToast('Du wurdest abgemeldet.');
+}
+
+function bindAuthUI() {
+  document.getElementById('authTabLogin')?.addEventListener('click', () => switchAuthTab('login'));
+  document.getElementById('authTabRegister')?.addEventListener('click', () => switchAuthTab('register'));
+
+  // Show/hide password toggles
+  document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-password');
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      btn.textContent = reveal ? 'Verbergen' : 'Zeigen';
+      btn.setAttribute('aria-pressed', String(reveal));
+      btn.setAttribute('aria-label', reveal ? 'Passwort verbergen' : 'Passwort anzeigen');
+    });
+  });
+
+  // Login submit
+  document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cloud = window.FinanzplanCloud;
+    if (!cloud || !cloud.isConfigured()) return;
+
+    const email = document.getElementById('loginEmailInput').value.trim();
+    const password = document.getElementById('loginPasswordInput').value;
+    const submitBtn = document.getElementById('loginSubmitBtn');
+
+    setAuthFeedback('');
+    submitBtn.disabled = true;
+    try {
+      await cloud.login(email, password);
+    } catch (err) {
+      setAuthFeedback(cloud.mapAuthError(err), false);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  // Register submit
+  document.getElementById('registerForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cloud = window.FinanzplanCloud;
+    if (!cloud || !cloud.isConfigured()) return;
+
+    const displayName = document.getElementById('registerNameInput').value.trim();
+    const email = document.getElementById('registerEmailInput').value.trim();
+    const password = document.getElementById('registerPasswordInput').value;
+    const submitBtn = document.getElementById('registerSubmitBtn');
+
+    setAuthFeedback('');
+    submitBtn.disabled = true;
+    try {
+      await cloud.register(email, password, displayName);
+    } catch (err) {
+      setAuthFeedback(cloud.mapAuthError(err), false);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  // Forgot password
+  document.getElementById('forgotPasswordBtn')?.addEventListener('click', async () => {
+    const cloud = window.FinanzplanCloud;
+    if (!cloud || !cloud.isConfigured()) return;
+    const email = document.getElementById('loginEmailInput').value.trim();
+    if (!email) {
+      setAuthFeedback('Bitte gib oben zuerst deine E-Mail-Adresse ein.', false);
+      document.getElementById('loginEmailInput').focus();
+      return;
+    }
+    try {
+      await cloud.resetPassword(email);
+      setAuthFeedback('Link zum Zurücksetzen des Passworts wurde per E-Mail versendet.', true);
+    } catch (err) {
+      setAuthFeedback(cloud.mapAuthError(err), false);
+    }
+  });
+
+  // Logout triggers (desktop sidebar + settings dialog)
+  document.getElementById('sidebarLogoutBtn')?.addEventListener('click', handleLogout);
+  document.getElementById('toolLogoutTile')?.addEventListener('click', handleLogout);
+}
+
+function waitForFinanzplanCloud() {
+  if (window.FinanzplanCloud) return Promise.resolve(window.FinanzplanCloud);
+  return new Promise((resolve) => {
+    window.addEventListener('finanzplan-cloud-ready', () => resolve(window.FinanzplanCloud), { once: true });
+  });
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', async () => {
+  setupModernDialogs();
+  bindEvents();
+  bindAuthUI();
+
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-  triggerAppNotification({ force: false });
+
+  const cloud = await waitForFinanzplanCloud();
+  const initStatus = await cloud.ready;
+
+  if (!initStatus.configured) {
+    showAuthScreen({ configured: false });
+    return;
+  }
+
+  if (initStatus.error) {
+    showAuthScreen({ configured: true, errorMsg: initStatus.error });
+    return;
+  }
+
+  cloud.onAuthChange((user) => {
+    if (user) {
+      handleAuthenticatedUser(user);
+    } else {
+      appBootedForUid = null;
+      currentUser = null;
+      showAuthScreen({ configured: true });
+    }
+  });
 });
+
