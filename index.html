@@ -107,6 +107,96 @@
     </div>
   </section>
 
+  <!-- Onboarding Wizard (nach der Registrierung) -->
+  <section id="onboardingScreen" class="auth-screen" aria-label="Erste Einrichtung" hidden>
+    <div class="auth-card onboarding-card">
+      <div class="onboarding-top">
+        <div class="auth-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="4.2" rx="1.2" fill="currentColor"/>
+              <rect x="3" y="10" width="12.5" height="4.2" rx="1.2" fill="currentColor" opacity="0.72"/>
+              <rect x="3" y="16" width="7" height="4.2" rx="1.2" fill="#f5b942"/>
+            </svg>
+          </span>
+          <div>
+            <div class="onboarding-step-label" id="onboardingStepLabel">Schritt 1 von 2</div>
+            <h1 class="auth-title" id="onboardingTitle">Dein monatliches Einkommen</h1>
+          </div>
+        </div>
+        <div class="onboarding-progress" aria-hidden="true">
+          <span class="onboarding-progress-seg active" id="onboardingProg1"></span>
+          <span class="onboarding-progress-seg" id="onboardingProg2"></span>
+        </div>
+      </div>
+
+      <div id="onboardingFeedback" class="auth-feedback" role="alert" aria-live="assertive" hidden></div>
+
+      <!-- Schritt 1: Monatliches Nettogehalt & Budget -->
+      <form id="onboardingStep1Form" class="auth-form" novalidate>
+        <p class="onboarding-desc">
+          Trage dein monatliches Nettogehalt ein. Alle Beträge kannst du später jederzeit in den Einstellungen ändern.
+        </p>
+
+        <div class="field-group">
+          <label for="onboardSalaryInput">Monatliches Nettogehalt (&euro;)</label>
+          <input type="text" inputmode="decimal" id="onboardSalaryInput" class="input input-amount" required placeholder="z.B. 2.500,00" enterkeyhint="next">
+        </div>
+
+        <div class="onboarding-row-2">
+          <div class="field-group">
+            <label for="onboardBudgetInput">Ausgabenbudget (&euro;)</label>
+            <input type="text" inputmode="decimal" id="onboardBudgetInput" class="input input-amount" value="500,00" placeholder="z.B. 500,00" enterkeyhint="next">
+          </div>
+          <div class="field-group">
+            <label for="onboardSalaryDayInput">Zahltag (1–31)</label>
+            <input type="number" id="onboardSalaryDayInput" class="input" min="1" max="31" value="20" enterkeyhint="done">
+          </div>
+        </div>
+
+        <p id="onboardSalaryPreview" class="onboarding-preview" hidden></p>
+
+        <div class="onboarding-actions">
+          <button type="button" id="onboardingSkipBtn" class="text-btn">Überspringen</button>
+          <button type="submit" id="onboardingNextBtn" class="btn btn-primary onboarding-next-btn">Weiter</button>
+        </div>
+      </form>
+
+      <!-- Schritt 2: Erste monatliche Fixkosten-Ausgabe -->
+      <form id="onboardingStep2Form" class="auth-form" novalidate hidden>
+        <p class="onboarding-desc">
+          Lege deine erste regelmäßige Monatsausgabe an, z.&nbsp;B. deine Miete. Weitere Posten kannst du gleich danach ergänzen.
+        </p>
+
+        <div class="field-group">
+          <label for="onboardBillNameInput">Bezeichnung</label>
+          <input type="text" id="onboardBillNameInput" class="input" value="Miete" required placeholder="z.B. Miete" enterkeyhint="next">
+        </div>
+
+        <div class="onboarding-row-2">
+          <div class="field-group">
+            <label for="onboardBillAmountInput">Betrag (&euro;)</label>
+            <input type="text" inputmode="decimal" id="onboardBillAmountInput" class="input input-amount" required placeholder="z.B. 650,00" enterkeyhint="next">
+          </div>
+          <div class="field-group">
+            <label for="onboardBillDayInput">Abbuchungstag</label>
+            <input type="text" id="onboardBillDayInput" class="input" value="01." placeholder="z.B. 01." enterkeyhint="done">
+          </div>
+        </div>
+
+        <label class="onboarding-check">
+          <input type="checkbox" id="onboardIncludeTemplates" checked>
+          <span>Weitere neutrale Beispielposten (Strom, Internet, &hellip;) als Vorlage übernehmen</span>
+        </label>
+
+        <div class="onboarding-actions onboarding-actions-split">
+          <button type="button" id="onboardingBackBtn" class="btn">Zurück</button>
+          <button type="submit" id="onboardingFinishBtn" class="btn btn-primary onboarding-next-btn">Einrichtung abschließen</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
   <div id="appShell" class="copilot-layout" hidden>
     <!-- Desktop Left Sidebar -->
     <aside class="sidebar" aria-label="Hauptnavigation">

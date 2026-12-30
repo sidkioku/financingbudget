@@ -2755,6 +2755,7 @@ function updateAccountUi(user) {
 
 function showAuthScreen({ configured = true, errorMsg = '' } = {}) {
   document.getElementById('appShell').hidden = true;
+  document.getElementById('onboardingScreen').hidden = true;
   document.getElementById('authScreen').hidden = false;
   document.getElementById('authLoadingState').hidden = true;
   document.getElementById('authConfigNotice').hidden = configured;
@@ -2766,7 +2767,184 @@ function showAuthScreen({ configured = true, errorMsg = '' } = {}) {
 
 function showAppShell() {
   document.getElementById('authScreen').hidden = true;
+  document.getElementById('onboardingScreen').hidden = true;
   document.getElementById('appShell').hidden = false;
+}
+
+function setOnboardingFeedback(message) {
+  const el = document.getElementById('onboardingFeedback');
+  if (!el) return;
+  if (!message) {
+    el.hidden = true;
+    el.textContent = '';
+    return;
+  }
+  el.textContent = message;
+  el.hidden = false;
+}
+
+function showOnboardingStep(step) {
+  const isStep2 = step === 2;
+  document.getElementById('onboardingStep1Form').hidden = isStep2;
+  document.getElementById('onboardingStep2Form').hidden = !isStep2;
+  document.getElementById('onboardingProg1').classList.add('active');
+  document.getElementById('onboardingProg2').classList.toggle('active', isStep2);
+  document.getElementById('onboardingStepLabel').textContent = isStep2 ? 'Schritt 2 von 2' : 'Schritt 1 von 2';
+  document.getElementById('onboardingTitle').textContent = isStep2
+    ? 'Deine erste Monatsausgabe'
+    : 'Dein monatliches Einkommen';
+  setOnboardingFeedback('');
+  if (isStep2) {
+    document.getElementById('onboardBillAmountInput')?.focus();
+  } else {
+    document.getElementById('onboardSalaryInput')?.focus();
+  }
+}
+
+function updateOnboardingSalaryPreview() {
+  const preview = document.getElementById('onboardSalaryPreview');
+  if (!preview) return;
+  const salary = parseFlexibleAmount(document.getElementById('onboardSalaryInput')?.value);
+  const budget = parseFlexibleAmount(document.getElementById('onboardBudgetInput')?.value);
+  if (!Number.isFinite(salary) || salary <= 0) {
+    preview.hidden = true;
+    return;
+  }
+  const safeBudget = Number.isFinite(budget) && budget >= 0 ? budget : 0;
+  const rest = salary - safeBudget;
+  preview.textContent = `Nach ${formatEUR(safeBudget)} Ausgabenbudget bleiben ${formatEUR(rest)} für Fixkosten und Rücklagen.`;
+  preview.hidden = false;
+}
+
+function runOnboardingWizard() {
+  return new Promise((resolve) => {
+    const screen = document.getElementById('onboardingScreen');
+    const step1Form = document.getElementById('onboardingStep1Form');
+    const step2Form = document.getElementById('onboardingStep2Form');
+    const salaryInput = document.getElementById('onboardSalaryInput');
+    const budgetInput = document.getElementById('onboardBudgetInput');
+    const salaryDayInput = document.getElementById('onboardSalaryDayInput');
+    const billNameInput = document.getElementById('onboardBillNameInput');
+    const billAmountInput = document.getElementById('onboardBillAmountInput');
+    const billDayInput = document.getElementById('onboardBillDayInput');
+    const includeTemplatesCheckbox = document.getElementById('onboardIncludeTemplates');
+    const skipBtn = document.getElementById('onboardingSkipBtn');
+    const backBtn = document.getElementById('onboardingBackBtn');
+
+    if (!screen || !step1Form || !step2Form) {
+      resolve(createInitialState());
+      return;
+    }
+
+    // Reset defaults
+    salaryInput.value = '';
+    budgetInput.value = '500,00';
+    salaryDayInput.value = '20';
+    billNameInput.value = 'Miete';
+    billAmountInput.value = '';
+    billDayInput.value = '01.';
+    includeTemplatesCheckbox.checked = true;
+    updateOnboardingSalaryPreview();
+
+    document.getElementById('authScreen').hidden = true;
+    document.getElementById('appShell').hidden = true;
+    screen.hidden = false;
+    showOnboardingStep(1);
+
+    let pendingSalary = 2500;
+    let pendingBudget = 500;
+    let pendingSalaryDay = 20;
+
+    const cleanup = () => {
+      step1Form.removeEventListener('submit', onStep1Submit);
+      step2Form.removeEventListener('submit', onStep2Submit);
+      skipBtn?.removeEventListener('click', onSkip);
+      backBtn?.removeEventListener('click', onBack);
+      salaryInput.removeEventListener('input', updateOnboardingSalaryPreview);
+      budgetInput.removeEventListener('input', updateOnboardingSalaryPreview);
+      screen.hidden = true;
+    };
+
+    const onBack = () => showOnboardingStep(1);
+
+    const onSkip = () => {
+      cleanup();
+      resolve(createInitialState());
+    };
+
+    const onStep1Submit = (e) => {
+      e.preventDefault();
+      const salary = parseFlexibleAmount(salaryInput.value);
+      if (!Number.isFinite(salary) || salary <= 0) {
+        setOnboardingFeedback('Bitte gib dein monatliches Nettogehalt ein (größer als 0 €).');
+        salaryInput.focus();
+        return;
+      }
+      const budgetRaw = budgetInput.value.trim();
+      const budget = budgetRaw ? parseFlexibleAmount(budgetRaw) : 0;
+      if (!Number.isFinite(budget) || budget < 0) {
+        setOnboardingFeedback('Bitte gib ein gültiges Ausgabenbudget ein (mindestens 0 €).');
+        budgetInput.focus();
+        return;
+      }
+      const dayNum = Number.parseInt(salaryDayInput.value, 10);
+      pendingSalary = salary;
+      pendingBudget = budget;
+      pendingSalaryDay = Number.isFinite(dayNum) && dayNum >= 1 && dayNum <= 31 ? dayNum : 20;
+      showOnboardingStep(2);
+    };
+
+    const onStep2Submit = (e) => {
+      e.preventDefault();
+      const name = billNameInput.value.trim();
+      if (!name) {
+        setOnboardingFeedback('Bitte gib eine Bezeichnung für deine erste Ausgabe ein (z. B. Miete).');
+        billNameInput.focus();
+        return;
+      }
+      const amount = parseFlexibleAmount(billAmountInput.value);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        setOnboardingFeedback('Bitte gib einen gültigen Betrag größer als 0 € ein.');
+        billAmountInput.focus();
+        return;
+      }
+      const dayLabel = billDayInput.value.trim() || '01.';
+      const includeTemplates = Boolean(includeTemplatesCheckbox.checked);
+
+      const newState = createInitialState();
+      newState.settings.baseSalary = pendingSalary;
+      newState.settings.monthlyBudget = pendingBudget;
+      newState.settings.salaryDay = pendingSalaryDay;
+
+      const firstBill = {
+        id: `bill-${Date.now()}`,
+        name,
+        amount,
+        dayLabel
+      };
+
+      if (includeTemplates) {
+        const lowerName = name.toLowerCase();
+        const remainingTemplates = DEFAULT_FIXED_BILLS
+          .filter((item) => item.name.toLowerCase() !== lowerName)
+          .map((item) => ({ ...item }));
+        newState.fixedBills = [firstBill, ...remainingTemplates];
+      } else {
+        newState.fixedBills = [firstBill];
+        newState.annualBills = [];
+      }
+
+      cleanup();
+      resolve(newState);
+    };
+
+    salaryInput.addEventListener('input', updateOnboardingSalaryPreview);
+    budgetInput.addEventListener('input', updateOnboardingSalaryPreview);
+    step1Form.addEventListener('submit', onStep1Submit);
+    step2Form.addEventListener('submit', onStep2Submit);
+    skipBtn?.addEventListener('click', onSkip);
+    backBtn?.addEventListener('click', onBack);
+  });
 }
 
 function promptLocalMigrationIfNeeded() {
@@ -2822,14 +3000,15 @@ function promptLocalMigrationIfNeeded() {
 async function handleAuthenticatedUser(user) {
   currentUser = user;
   updateAccountUi(user);
-  showAppShell();
 
-  if (appBootedForUid === user.uid) return;
+  if (appBootedForUid === user.uid) {
+    showAppShell();
+    return;
+  }
   appBootedForUid = user.uid;
 
   syncConfig = loadSyncConfig();
   state = loadState();
-  renderApp();
 
   const cloud = window.FinanzplanCloud;
   if (cloud && cloud.isReady()) {
@@ -2838,6 +3017,7 @@ async function handleAuthenticatedUser(user) {
       if (remoteData) {
         state = mergeStates(state, hydrateState(remoteData));
         localStorage.setItem(getStorageKey(), JSON.stringify(state));
+        showAppShell();
         renderApp();
       } else {
         const migrated = await promptLocalMigrationIfNeeded();
@@ -2845,10 +3025,12 @@ async function handleAuthenticatedUser(user) {
           state = migrated;
           showToast('✓ Lokale Daten in dein Konto übernommen');
         } else {
-          state = createInitialState();
+          state = await runOnboardingWizard();
+          showToast('✓ Einrichtung abgeschlossen – willkommen bei Finanzplan!');
         }
         state.updatedAt = Date.now();
         localStorage.setItem(getStorageKey(), JSON.stringify(state));
+        showAppShell();
         renderApp();
         await cloud.saveUserStateNow(user.uid, state, user);
       }
@@ -2863,8 +3045,13 @@ async function handleAuthenticatedUser(user) {
       });
     } catch (err) {
       console.warn('Firestore load/sync warning:', err);
+      showAppShell();
+      renderApp();
       showToast('Hinweis: Cloud-Daten konnten gerade nicht geladen werden.');
     }
+  } else {
+    showAppShell();
+    renderApp();
   }
 
   await handleIncomingUrlParams();
